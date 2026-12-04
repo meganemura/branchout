@@ -42,6 +42,9 @@ module Branchout
                             default for a test under a .jitcatch directory
         --help
         --version
+
+      Exit status: 0 when the command finished, whatever the report holds;
+      1 for a usage or input error, printed as "branchout: ..." on stderr.
     TEXT
 
     # @rbs!

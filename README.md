@@ -435,6 +435,8 @@ While searching, pass `--strategy inputs --random 0` and keep `--seed` fixed, so
 | `--require-by-name` | off | Emitted tests `require` the `--require` files and the target through the load path, named from the first `-I` directory or `--require` file's directory that holds each (`require "shop/cart"`). With neither, named from the nearest `lib` directory above the target, or the target's own directory. A file that no such directory holds is required by path, with a comment above it and a line on stderr that say so. A `# Load path: -I lib` comment above the requires names each directory the test needs on the load path; an RSpec file leaves out `spec` and `lib`, which rspec adds itself. Requires `--emit-tests`. A test emitted under a `.jitcatch` directory gets this without the flag: jitcatch copies it into each checkout, and its rerun line loads it where it was written, so a `require_relative` would load another file from each place |
 | `--entry ENTRY` | the positional argument | `Const.method` or `Const#method` |
 
+Exit status: 0 when the command finished, whatever the report holds; 1 for a usage or input error, printed as `branchout: ...` on stderr (`branchout: unknown option --bogus`).
+
 | Strategy | What it runs |
 | --- | --- |
 | `inputs` | Entries in the inputs file. Duplicate canonical JSON is dropped |

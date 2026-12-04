@@ -32,6 +32,8 @@ branchout explore TARGET.rb Const.method \
 
 `--strategy` is a comma list of `inputs`, `mutate`, and `random` (default: all three). `--random` defaults to 16 and `--seed` to 0. During the search, pass `--strategy inputs --random 0` and keep `--seed` fixed. The same inputs, flags, and CRuby produce the same stdout. An input equal to an earlier one runs once, and stderr says how many repeated.
 
+Exit status: 0 when the command finished, whatever the report holds (an uncovered arm or an exception of the method is not a failure); 1 for a usage or input error, printed as `branchout: ...` on stderr with nothing on stdout (`branchout: unknown option --bogus`, `branchout: target file not found: nofile.rb`).
+
 Other flags: `--require PATH`, `-I DIR` (load path, repeatable), `--mutate-cap N` (default 256), `--timeout SEC` (default 1, must be > 0; a call that runs past it is listed under `TIMED OUT`, not as an exception of the method, and gets no test), `--json` (JSON on stdout instead of text), `--json-out PATH`, `--md-out PATH`, `--require-by-name` (see below).
 
 ## Inputs JSON

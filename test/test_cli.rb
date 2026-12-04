@@ -27,6 +27,7 @@ class CLITest < Minitest::Test
     stdout, stderr, status = run_cli("--help")
     assert status.success?
     assert_includes stdout, "branchout explore"
+    assert_includes stdout, "Exit status: 0 when the command finished"
     assert_empty stderr
 
     stdout, _stderr, status = run_cli("--version")

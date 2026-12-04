@@ -271,10 +271,14 @@ branchout は、メソッド自身のリテラルとシード付きの標本か�
 `RETURNED` は、各入力が返した値を、値ごとにまとめて示す。
 カバレッジは入力が通った腕を数えるだけで、値は確かめない。
 それぞれの行を、メソッドが返すべき値と見比べる。
-1 行に収まらない値は、ほかの値と見分けられる Hash の葉を先に示し、収まる範囲で残りの最上位のスカラーを続ける（`returns a Hash with due_cents: 900, discount: 10, discount_cents: 100, ...`）。
-Array、Struct、Data は、要素数かクラスを示し、同じ要素数やクラスのほかの値と見分けられる葉を続ける（`returns an Array of 2 with [1].kind: "skips-callbacks", [0].line: 2, ...`）。
+1 行に収まらない Hash、Array、Struct、Data は、要素数かクラス名の最後の部分を示す。
+続けて、同じ要素数やクラスのほかの値と見分けられる葉を、入れ子の葉も含めて示す（`returns a Hash with items[0].name: "apple", items[0].cents: 100, count: 2, ...`）。
+収まらない String は、それだけでも葉としても、先頭を残し、先頭をいちばん長く共有する String と分かれるところを示す（`returns "step make-user returned...no item is known to have equaled the value"`）。
+Ruby リテラルの無い部分は、`Time` やレコードなど、そのクラスで示す。
+値は、書き出すテストが固定する形でまとめる（`returns Plans::Plan.new(edits: [[an Object, "def a = 1"]], names: ["a"])`）。
 入力ファイルの入力が 1 行に収まらないときは、そのファイルでの位置で示す（`inputs[3]`）。
-`--json` は、値全体を Ruby リテラル（`value`）で、入力全体もそのまま示す。
+`--json` は、値全体を Ruby（`value`）で示し、リテラルの無い部分はそのクラスで書く。
+入力全体もそのまま示す。
 一時ディレクトリやホームディレクトリの下のパスは、`<tmp>/` や `<home>/` で始め、その下のディレクトリを `.../` で示す（`"No hit under <tmp>/.../app."`）。
 `value` でも同じなので、レポートはどのマシンでも同じになる。
 `EXCEPTIONS` は、例外とそれを出した場所ごとに 1 行で、出した入力の件数とその 1 件を示す。

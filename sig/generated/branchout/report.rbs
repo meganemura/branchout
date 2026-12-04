@@ -30,11 +30,12 @@ module Branchout
 
     # Coverage counts the arms an input took, never what it returned, so a
     # wrong value in code with no branch of its own shows only here. Each
-    # input of the inputs file and each arm's input, grouped by what it
-    # returned, as [shown, value, pins]: +value+ is the Ruby literal of the
-    # whole value, or nil for one with no literal, and +shown+ fits a line.
-    # Both mark a path of this machine (Support.marked) and do not drop
-    # it, so neither reads as a value the method did not return.
+    # input of the inputs file and each arm's input, grouped by what an
+    # emitted test pins of what it returned, as [shown, value, pins]:
+    # +value+ is the whole of that as Ruby, each part with no literal
+    # written as its class, and +shown+ fits a line. Both mark a path of
+    # this machine (Support.marked) and do not drop it, so neither reads as
+    # a value the method did not return.
     # : (Array[Engine::Pin], Array[String]) -> Array[returned_row]
     def self?.returned: (Array[Engine::Pin], Array[String]) -> Array[returned_row]
 
@@ -42,18 +43,58 @@ module Branchout
 
     SHOWN_INPUT_WIDTH: Integer
 
-    # A Hash too long for a line shows the leaves that tell it from the
-    # other values first, since a Hash with the same keys starts the same
-    # way, then the rest of its top-level scalars that fit, or nil when
-    # none fits. A part with no literal shows its class.
-    # : (Hash[untyped, untyped], Array[Emitters::Support::leaf]) -> String?
-    def self?.shown_hash: (Hash[untyped, untyped], Array[Emitters::Support::leaf]) -> String?
+    # The fewest characters a cut String keeps after the start it shares.
+    SHOWN_PART: Integer
 
-    # An Array, a Struct, or a Data too long for a line says its size or
-    # its class, then the leaves that tell it from the other values of that
-    # size or class, since those start the same way and a cut start would
-    # read alike, then the rest of its leaves that fit, or nil when none
-    # fits. Values of another size or class are told apart by the start.
+    # A part of a returned value with no Ruby literal, which an emitted
+    # test checks by its class alone.
+    class OfClass < Data
+      attr_reader name(): String
+
+      def self.new: (String name) -> instance
+                  | (name: String) -> instance
+
+      def self.members: () -> [ :name ]
+
+      def members: () -> [ :name ]
+    end
+
+    # A Struct or a Data that holds such a part, which an emitted test
+    # checks by its class and its members.
+    class WithMembers < Data
+      attr_reader name(): String
+
+      attr_reader parts(): Hash[Symbol, untyped]
+
+      def self.new: (String name, Hash[Symbol, untyped] parts) -> instance
+                  | (name: String, parts: Hash[Symbol, untyped]) -> instance
+
+      def self.members: () -> [ :name, :parts ]
+
+      def members: () -> [ :name, :parts ]
+    end
+
+    # What an emitted test pins of +value+: a literal as it is, and a part
+    # with no literal by its class, inside an Array, a Hash, a Struct, or a
+    # Data, so two values that tests pin alike group as one.
+    # : (untyped) -> untyped
+    def self?.pinned_shape: (untyped) -> untyped
+
+    # A shape as Ruby, with each part that has no literal as its class.
+    # Support.literal? holds for a marker, which is a Data of plain members,
+    # so an Array or a Hash is written item by item.
+    # : (untyped) -> String
+    def self?.value_text: (untyped) -> String
+
+    # : (untyped) -> String
+    def self?.literal_text: (untyped) -> String
+
+    # A shape too long for a line says its size or its class, then the
+    # leaves that tell it from the other values of that size or class,
+    # since those start the same way, then the rest of its leaves that fit,
+    # or nil when it has no leaf. A telling String too long for its room
+    # shows where it parts from the same leaf of the others. Values of
+    # another size or class are told apart by the start.
     # : (untyped, Array[untyped]) -> String?
     def self?.shown_composite: (untyped, Array[untyped]) -> String?
 
@@ -66,8 +107,20 @@ module Branchout
     # : (untyped, ?Array[untyped], ?Hash[Array[untyped], untyped]) -> Hash[Array[untyped], untyped]
     def self?.composite_leaves: (untyped, ?Array[untyped], ?Hash[Array[untyped], untyped]) -> Hash[Array[untyped], untyped]
 
-    # : (untyped) -> String
-    def self?.leaf_text: (untyped) -> String
+    # A leaf in at most +room+ characters when it is a String that the
+    # same leaf of +peers+ tells apart.
+    # : (untyped, Array[untyped], Integer) -> String
+    def self?.leaf_text: (untyped, Array[untyped], Integer) -> String
+
+    # A String that does not fit in +room+ characters keeps its start, then
+    # shows the part where it parts from the String of +peers+ that shares
+    # the most of its start, since a cut at its end would read as that one;
+    # in a small room it keeps only that part.
+    # : (String, Array[untyped], Integer) -> String
+    def self?.string_text: (String, Array[untyped], Integer) -> String
+
+    # : (String, String) -> Integer
+    def self?.shared_length: (String, String) -> Integer
 
     # An input from the inputs file too long for a line is named by its
     # place there, and by its note when it has one; --json and --verbose

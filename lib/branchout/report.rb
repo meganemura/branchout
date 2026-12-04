@@ -90,36 +90,27 @@ module Branchout
 
     # Coverage counts the arms an input took, never what it returned, so a
     # wrong value in code with no branch of its own shows only here. Each
-    # input of the inputs file and each arm's input, grouped by what it
-    # returned, as [shown, value, pins]: +value+ is the Ruby literal of the
-    # whole value, or nil for one with no literal, and +shown+ fits a line.
-    # Both mark a path of this machine (Support.marked) and do not drop
-    # it, so neither reads as a value the method did not return.
+    # input of the inputs file and each arm's input, grouped by what an
+    # emitted test pins of what it returned, as [shown, value, pins]:
+    # +value+ is the whole of that as Ruby, each part with no literal
+    # written as its class, and +shown+ fits a line. Both mark a path of
+    # this machine (Support.marked) and do not drop it, so neither reads as
+    # a value the method did not return.
     #: (Array[Engine::Pin], Array[String]) -> Array[returned_row]
     def returned(pins, pin_keys)
       groups = pins.reject(&:error).group_by do |pin|
         next [:shown, "a value that differed between two runs"] if pin.varying == :whole
 
-        pinned = Emitters::Support.pinned_pin(pin, pin_keys)
-        next [:value, pinned.value] if Emitters::Support.literal?(pinned.value)
-
-        shown = shown_hash(pinned.value, []) if Emitters::Support.keyed?(pinned.value)
-        [:shown, shown || Emitters::Support.outcome_text(pinned, []).delete_prefix("returns ")]
+        [:value, pinned_shape(Emitters::Support.pinned_pin(pin, pin_keys).value)]
       end #: Hash[[Symbol, untyped], Array[Engine::Pin]]
       values = groups.keys.select { |kind, _| kind == :value }.map(&:last)
-      # hash_differences gives each value its entry.
-      differences = values.zip(Emitters::Support.hash_differences(values)).to_h #: Hash[untyped, Array[Emitters::Support::leaf]]
       rows = groups.map do |(kind, value), group|
         next [value, nil, group] if kind == :shown
 
-        whole = Emitters::Support.ruby_literal(Emitters::Support.marked(value))
+        whole = value_text(value)
         next [whole, whole, group] if whole.length <= SHOWN_WIDTH
 
-        shown = if Emitters::Support.keyed?(value)
-          shown_hash(value, differences.fetch(value))
-        elsif value.is_a?(Array) || value.is_a?(Struct) || value.is_a?(Data)
-          shown_composite(value, values)
-        end
+        shown = value.is_a?(String) ? string_text(value, values, SHOWN_WIDTH) : shown_composite(value, values)
         [shown || "#{whole[0, SHOWN_WIDTH - 3]}...", whole, group]
       end #: Array[returned_row]
       # Two values that differ only in the directories a mark stands for
@@ -130,67 +121,121 @@ module Branchout
 
     SHOWN_WIDTH = 72 #: Integer
     SHOWN_INPUT_WIDTH = 50 #: Integer
+    # The fewest characters a cut String keeps after the start it shares.
+    SHOWN_PART = 16 #: Integer
 
-    # A Hash too long for a line shows the leaves that tell it from the
-    # other values first, since a Hash with the same keys starts the same
-    # way, then the rest of its top-level scalars that fit, or nil when
-    # none fits. A part with no literal shows its class.
-    #: (Hash[untyped, untyped], Array[Emitters::Support::leaf]) -> String?
-    def shown_hash(value, differing)
-      leaf_text = ->(item) { Emitters::Support.literal?(item) ? Emitters::Support.ruby_literal(Emitters::Support.marked(item)) : Emitters::Support.article(Emitters::Support.class_literal(item)) }
-      text = lambda do |entries|
-        omitted = entries.count { |path, _| path.one? } < value.size
-        "a Hash with #{Emitters::Support.entries_text(entries.map { |path, item| [path, leaf_text.(item)] })}#{", ..." if omitted}"
+    # A part of a returned value with no Ruby literal, which an emitted
+    # test checks by its class alone.
+    OfClass = Data.define(
+      :name #: String
+    )
+    # A Struct or a Data that holds such a part, which an emitted test
+    # checks by its class and its members.
+    WithMembers = Data.define(
+      :name, #: String
+      :parts #: Hash[Symbol, untyped]
+    )
+
+    # What an emitted test pins of +value+: a literal as it is, and a part
+    # with no literal by its class, inside an Array, a Hash, a Struct, or a
+    # Data, so two values that tests pin alike group as one.
+    #: (untyped) -> untyped
+    def pinned_shape(value)
+      return value if Emitters::Support.literal?(value)
+
+      case value
+      when Array then value.map { |item| pinned_shape(item) }
+      when Hash
+        return OfClass.new(name: Emitters::Support.class_literal(value)) unless Emitters::Support.keyed?(value)
+
+        value.transform_values { |item| pinned_shape(item) }
+      when Struct, Data
+        members = value.to_h #: Hash[Symbol, untyped]
+        WithMembers.new(name: Emitters::Support.class_literal(value), parts: members.transform_values { |item| pinned_shape(item) })
+      else OfClass.new(name: Emitters::Support.class_literal(value))
       end
-      told = differing.map(&:first)
-      scalars = Emitters::Support.hash_leaves(value).select { |path, _| path.one? && !told.include?(path) }
-      entries = scalars.reduce(differing) { |kept, entry| text.(kept + [entry]).length <= SHOWN_WIDTH ? kept + [entry] : kept }
-      return if entries.empty?
-
-      line = text.(entries)
-      line.length <= SHOWN_WIDTH ? line : "#{line[0, SHOWN_WIDTH - 3]}..."
     end
 
-    # An Array, a Struct, or a Data too long for a line says its size or
-    # its class, then the leaves that tell it from the other values of that
-    # size or class, since those start the same way and a cut start would
-    # read alike, then the rest of its leaves that fit, or nil when none
-    # fits. Values of another size or class are told apart by the start.
+    # A shape as Ruby, with each part that has no literal as its class.
+    # Support.literal? holds for a marker, which is a Data of plain members,
+    # so an Array or a Hash is written item by item.
+    #: (untyped) -> String
+    def value_text(shape)
+      case shape
+      when OfClass then Emitters::Support.article(shape.name)
+      when WithMembers then "#{shape.name}.new(#{shape.parts.map { |key, item| "#{Emitters::Support.keyword_literal(key)}: #{value_text(item)}" }.join(", ")})"
+      when Array then "[#{shape.map { |item| value_text(item) }.join(", ")}]"
+      when Hash
+        return "{}" if shape.empty?
+
+        "{ #{shape.map { |key, item| "#{Emitters::Support.hash_key_literal(key)} #{value_text(item)}" }.join(", ")} }"
+      else literal_text(shape)
+      end
+    end
+
+    #: (untyped) -> String
+    def literal_text(value)
+      Emitters::Support.ruby_literal(Emitters::Support.marked(value))
+    end
+
+    # A shape too long for a line says its size or its class, then the
+    # leaves that tell it from the other values of that size or class,
+    # since those start the same way, then the rest of its leaves that fit,
+    # or nil when it has no leaf. A telling String too long for its room
+    # shows where it parts from the same leaf of the others. Values of
+    # another size or class are told apart by the start.
     #: (untyped, Array[untyped]) -> String?
     def shown_composite(value, values)
       leaves = composite_leaves(value)
       return if leaves.empty?
 
-      head = value.is_a?(Array) ? "an Array of #{value.length}" : Emitters::Support.article(Emitters::Support.class_literal(value))
-      differs = ->(peer, path) { !peer.key?(path) || !peer[path].eql?(leaves[path]) }
-      peers = values.reject { |other| other.eql?(value) }.select { |other| same_shape?(other, value) }.map { |other| composite_leaves(other) }
-      paths = leaves.keys
-      # The telling leaves come first, in their order in the value.
-      text = lambda do |told, rest = []|
-        entries = (paths.select { |path| told.include?(path) } + rest).map { |path| "#{Emitters::Support.path_text(path)}: #{leaf_text(leaves[path])}" }
-        "#{head} with #{entries.join(", ")}#{", ..." if told.length + rest.length < paths.length}"
+      head = case value
+        when Array then "an Array of #{value.length}"
+        when Hash then "a Hash"
+        # The last part of a class's name leaves room for the leaves, and
+        # the value names the class whole.
+        when WithMembers then Emitters::Support.article(value.name.split("::").last.to_s)
+        else Emitters::Support.article(Emitters::Support.class_literal(value).split("::").last.to_s)
       end
+      others = values.reject { |other| other.eql?(value) }.select { |other| same_shape?(other, value) }.map { |other| composite_leaves(other) }
+      differs = ->(peer, path) { !peer.key?(path) || !peer[path].eql?(leaves[path]) }
+      paths = leaves.keys
       told = [] #: Array[Array[untyped]]
-      until peers.empty?
+      peers = others.dup
+      until peers.empty? || told.length == 3
         # A value with leaves has a path, so max_by finds one.
         pick = paths.each_with_index.max_by { |path, index| [peers.count { |peer| differs.(peer, path) }, -index] } #: [Array[untyped], Integer]
         best = pick.first
-        break if peers.none? { |peer| differs.(peer, best) } || (told.any? && text.(told + [best]).length > SHOWN_WIDTH)
+        break if peers.none? { |peer| differs.(peer, best) }
 
         told << best
         peers.reject! { |peer| differs.(peer, best) }
       end
-      rest = [] #: Array[Array[untyped]]
-      paths.each { |path| rest << path if !told.include?(path) && text.(told, rest + [path]).length <= SHOWN_WIDTH }
-      return if told.empty? && rest.empty?
+      told = paths.select { |path| told.include?(path) }
+      entry = ->(path, room) { "#{Emitters::Support.path_text(path)}: #{leaf_text(leaves[path], others.filter_map { |peer| peer[path] }, room)}" }
+      text = lambda do |entries, count|
+        "#{head} with #{entries.join(", ")}#{", ..." if count < paths.length}"
+      end
+      # Each telling String gets an even share of what the line leaves.
+      fixed = text.(told.map { |path| leaves[path].is_a?(String) ? "#{Emitters::Support.path_text(path)}: " : entry.(path, 0) }, told.length).length
+      strings = told.count { |path| leaves[path].is_a?(String) }
+      room = strings.zero? ? SHOWN_WIDTH : (SHOWN_WIDTH - fixed) / strings
+      kept = told.map { |path| entry.(path, room) }
+      rest = [] #: Array[String]
+      paths.each do |path|
+        next if told.include?(path)
 
-      line = text.(told, rest)
+        candidate = entry.(path, SHOWN_WIDTH)
+        rest << candidate if text.(kept + rest + [candidate], told.length + rest.length + 1).length <= SHOWN_WIDTH
+      end
+      line = text.(kept + rest, told.length + rest.length)
       line.length <= SHOWN_WIDTH ? line : "#{line[0, SHOWN_WIDTH - 3]}..."
     end
 
     #: (untyped, untyped) -> bool
     def same_shape?(other, value)
       return other.is_a?(Array) && other.length == value.length if value.is_a?(Array)
+      return other.is_a?(WithMembers) && other.name == value.name if value.is_a?(WithMembers)
 
       other.instance_of?(value.class)
     end
@@ -203,6 +248,8 @@ module Branchout
       children = case value
         when Array then value.each_with_index.map { |item, index| [index, item] }
         when Hash then value.map { |key, item| [key.is_a?(Symbol) ? Emitters::Support::SymbolKey.new(key.to_s) : key, item] }
+        when WithMembers then value.parts.map { |key, item| [Emitters::Support::SymbolKey.new(key.to_s), item] }
+        when OfClass then []
         when Struct, Data then value.to_h.map { |key, item| [Emitters::Support::SymbolKey.new(key.to_s), item] }
         else []
       end #: Array[[untyped, untyped]]
@@ -215,11 +262,47 @@ module Branchout
       out
     end
 
-    #: (untyped) -> String
-    def leaf_text(item)
-      return Emitters::Support.ruby_literal(Emitters::Support.marked(item)) if Emitters::Support.literal?(item)
+    # A leaf in at most +room+ characters when it is a String that the
+    # same leaf of +peers+ tells apart.
+    #: (untyped, Array[untyped], Integer) -> String
+    def leaf_text(item, peers, room)
+      return string_text(item, peers, room) if item.is_a?(String)
 
-      Emitters::Support.article(Emitters::Support.class_literal(item))
+      value_text(item)
+    end
+
+    # A String that does not fit in +room+ characters keeps its start, then
+    # shows the part where it parts from the String of +peers+ that shares
+    # the most of its start, since a cut at its end would read as that one;
+    # in a small room it keeps only that part.
+    #: (String, Array[untyped], Integer) -> String
+    def string_text(string, peers, room)
+      whole = literal_text(string)
+      return whole if whole.length <= room
+
+      marked = Emitters::Support.marked(string) #: String
+      piece = ->(text) { text.inspect[1...-1] || "" }
+      shared = peers.grep(String).reject { |peer| peer == string }.map { |peer| shared_length(Emitters::Support.marked(peer), marked) }.max || 0
+      # The part starts at the word where it parts from that String.
+      space = marked.rindex(/\s/, [shared - 1, 0].max)
+      parted = space && space < shared ? space + 1 : shared
+      # A cut from the start that shows the part already tells it apart.
+      return "#{whole[0, [room, SHOWN_PART].max - 3]}..." if parted + SHOWN_PART <= room - 4
+
+      # A short start names the String, when the room holds it too.
+      start = room >= 3 * SHOWN_PART ? Emitters::Support.word_end(marked, 0, room / 3) : 0
+      tail = piece.(marked[parted..] || "")
+      head = "\"#{piece.((marked[0, start] || "").rstrip)}..."
+      return "#{head}#{tail}\"" if head.length + tail.length + 1 <= room
+
+      "#{head}#{tail[0, [room - head.length - 3, SHOWN_PART].max]}..."
+    end
+
+    #: (String, String) -> Integer
+    def shared_length(a, b)
+      length = 0
+      length += 1 while length < a.length && length < b.length && a[length] == b[length]
+      length
     end
 
     # An input from the inputs file too long for a line is named by its

@@ -260,9 +260,9 @@ class CLITest < Minitest::Test
       returned = stdout[/^RETURNED.*?\n\n/m]
       assert_equal <<~OUT, returned
         RETURNED (coverage does not check a value; compare each with what the method should return)
-        returns a Hash with count: 2, items[0].name: "apple", due_cents: 150, ... for inputs[0]
+        returns a Hash with items[0].name: "apple", items[0].cents: 100, count: 2, ... for inputs[0]
         returns { items: [{ name: "fig", cents: 150 }], count: 1, due_cents: 150 } for inputs[3]
-        returns a Hash with count: 2, items[0].name: "pear", due_cents: 150, ... for inputs[2]
+        returns a Hash with items[0].name: "pear", items[0].cents: 50, count: 2, ... for inputs[2]
         returns { items: [], count: 0, due_cents: 0 } for []
 
       OUT
@@ -271,6 +271,75 @@ class CLITest < Minitest::Test
       fig = json["returned"].find { |entry| entry["inputs"].first["setup"]&.one? }
       assert_equal '{ items: [{ name: "fig", cents: 150 }], count: 1, due_cents: 150 }', fig["value"]
       assert_equal [{"args" => [], "kwargs" => {}, "setup" => [{"args" => ["fig", 150], "kwargs" => {}, "method" => "add"}]}], fig["inputs"]
+    end
+  end
+
+  # A Data that holds a part with no literal is pinned by its literal
+  # parts, so RETURNED groups and shows it by them, with the part that has
+  # none by its class, and does not read every such value as one.
+  def test_returned_values_with_a_part_that_has_no_literal_show_their_literal_parts
+    Dir.mktmpdir do |dir|
+      target = File.join(dir, "plans.rb")
+      File.write(target, <<~RUBY)
+        module Plans
+          Plan = Data.define(:edits, :names)
+          def self.plan(name) = Plan.new(edits: [[Object.new, "def \#{name} = 1"]], names: [name])
+        end
+      RUBY
+      inputs = write_inputs(dir, { "inputs" => [["a"], ["b"]] })
+      stdout, stderr, status = run_cli("explore", target, "Plans.plan", "--inputs", inputs, "--strategy", "inputs")
+      assert status.success?, stderr
+      assert_equal <<~OUT, stdout[/^RETURNED.*?\n\n/m]
+        RETURNED (coverage does not check a value; compare each with what the method should return)
+        returns Plans::Plan.new(edits: [[an Object, "def a = 1"]], names: ["a"]) for ["a"]
+        returns Plans::Plan.new(edits: [[an Object, "def b = 1"]], names: ["b"]) for ["b"]
+
+      OUT
+      json = JSON.parse(run_cli("explore", target, "Plans.plan", "--inputs", inputs, "--strategy", "inputs", "--json").first)
+      assert_equal 'Plans::Plan.new(edits: [[an Object, "def a = 1"]], names: ["a"])', json["returned"][0]["value"]
+    end
+  end
+
+  # Values that share a long start would read alike when cut at their
+  # end, so each shows the leaf that tells it apart, deep in a Data too,
+  # and a String the part where it parts from the others.
+  def test_returned_values_that_share_a_long_start_show_where_they_part
+    Dir.mktmpdir do |dir|
+      target = File.join(dir, "verdict.rb")
+      File.write(target, <<~RUBY)
+        module Verdict
+          Place = Data.define(:origin, :segments, :label, :open)
+          def self.judge(label, known)
+            via = {place: Place.new(origin: "args", segments: label.split("."), label: label, open: false), dropped: {step: "make-user", keys: ["p"]}}
+            {answer: "unknown", via: via, said: "step make-user returned p at \#{label}, and its returns dropped it, so \#{known ? "an item may have equaled" : "no item is known to have equaled"} the value"}
+          end
+          def self.said(label, known) = judge(label, known)[:said]
+          def self.lines(label, known) = [said(label, known)]
+        end
+      RUBY
+      inputs = write_inputs(dir, { "inputs" => [["user.0", true], ["user.0", false], ["want", false]] })
+      run = ->(entry) { run_cli("explore", target, entry, "--inputs", inputs, "--strategy", "inputs") }
+      stdout, stderr, status = run.("Verdict.judge")
+      assert status.success?, stderr
+      lines = stdout[/^RETURNED.*?\n\n/m].lines.drop(1).map(&:chomp).reject(&:empty?)
+      assert_equal 3, lines.length
+      assert_includes lines[0], 'said: "step make-user...no item is known'
+      assert_includes lines[1], 'said: "step make-user...an item may have'
+      assert_includes lines[2], 'via.place.segments[0]: "want"'
+      lines.each { |line| assert_operator line.sub(/ for .*/, "").length, :<=, 80 }
+
+      stdout, stderr, status = run.("Verdict.said")
+      assert status.success?, stderr
+      assert_equal <<~OUT, stdout[/^RETURNED.*?\n\n/m]
+        RETURNED (coverage does not check a value; compare each with what the method should return)
+        returns "step make-user returned...no item is known to have equaled the value" for ["user.0",false]
+        returns "step make-user returned...an item may have equaled the value" for ["user.0",true]
+        returns "step make-user returned p at want, and its returns dropped it, so no... for ["want",false]
+
+      OUT
+      stdout, stderr, status = run.("Verdict.lines")
+      assert status.success?, stderr
+      assert_includes stdout, %(returns an Array of 1 with [0]: "step make-user...an item may have equaled th... for ["user.0",true]\n)
     end
   end
 
@@ -758,7 +827,7 @@ class CLITest < Minitest::Test
       out = File.join(dir, "account_test.rb")
       stdout, stderr, status = run_cli("explore", "test/fixtures/account.rb", "FixtureAccount#withdraw", "--strategy", "inputs", "--inputs", inputs, "--emit-tests", out)
       assert status.success?, stderr
-      assert_includes stdout, "\n[Object.new, 1] is an Array of 2 for inputs[0]\n"
+      assert_includes stdout, "\n[Object.new, 1] is [an Object, 1] for inputs[0]\n"
       assert_includes stdout, "\n[Object.new, 1][0] is an Object: {\"after\":{\"ruby\":\"[Object.new, 1]\"},\"args\":[1],\"new\":{\"args\":[5]}}\n"
       assert_includes File.read(out), "    value = [Object.new, 1]\n    assert_kind_of Object, value[0]\n    assert_equal([value[0], 1], value)\n"
     end
@@ -1158,7 +1227,7 @@ class CLITest < Minitest::Test
       assert_includes out, "\nPINNED BY CLASS (the emitted tests check only the class of these returned values, which have no Ruby literal; " \
                            "assert what matters in each by hand)\nvalue[:start_at] is a Time: [\"A\",{\"ruby\":\"Time.at(0)\"}]\n"
       refute_includes out[/^PINNED BY CLASS.*?\n\n/m], "Date.new"
-      assert_includes out, "\nreturns a Hash with name: \"n\", start_at: a Time, end_at: nil for [\"A\",{\"ruby\":\"Time.at(0)\"}]\n"
+      assert_includes out, "\nreturns { name: \"n\", start_at: a Time, end_at: nil } for [\"A\",{\"ruby\":\"Time.at(0)\"}]\n"
       # The JSON report holds the same parts, with every input, with or
       # without --emit-tests.
       out, err, status = run_cli("explore", "test/fixtures/stamp.rb", "Stamp.attributes_from", "--strategy", "inputs",

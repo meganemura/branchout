@@ -42,11 +42,11 @@ module Branchout
       lines << "tests: #{Target.display_path(tests)}" if tests
       frontier_brief(lines, result.frontier)
       returned_brief(lines, returned(Array(result.pins), pin_keys))
-      exceptions_brief(lines, result.exceptions, listed(Array(result.pins)))
+      exceptions_brief(lines, result.exceptions, listed(result.pins))
       timed_out_brief(lines, result.timed_out, result.timeout, timeout_flag)
       after_brief(lines, after(Array(result.pins)), after_unread(Array(result.pins)))
       not_pinned_brief(lines, result.covered.reject(&:pinned))
-      pinned_by_class_brief(lines, Array(result.pins), pin_keys) if tests
+      pinned_by_class_brief(lines, result.pins, pin_keys) if tests
       not_counted_brief(lines, Array(result.not_counted))
       operators_brief(lines, Array(result.operators))
       boundaries_brief(lines, Array(result.boundaries))
@@ -149,7 +149,7 @@ module Branchout
 
         value.transform_values { |item| pinned_shape(item) }
       when Struct, Data
-        members = value.to_h #: Hash[Symbol, untyped]
+        members = value.to_h
         WithMembers.new(name: Emitters::Support.class_literal(value), parts: members.transform_values { |item| pinned_shape(item) })
       else OfClass.new(name: Emitters::Support.class_literal(value))
       end
@@ -491,7 +491,7 @@ module Branchout
       section(lines, "FRONTIER", result.frontier) { |arm| [*frontier_lines(arm), "path: #{format_path(arm.path)}"] }
       section(lines, "RETURNED", returned(Array(result.pins), pin_keys)) { |shown, whole, group| ["returns: #{whole || shown}", *group.map { |pin| "input: #{pin.input.text}" }] }
       section(lines, "EXCEPTIONS", result.exceptions) { |finding| finding_lines(finding) }
-      timed_out = Array(result.timed_out)
+      timed_out = result.timed_out
       section(lines, "TIMED OUT", timed_out) { |pin| ["input: #{pin.input.text}"] } unless timed_out.empty?
       read = after(Array(result.pins)).map { |source, shown, whole, group| ["after: #{source}", "is: #{whole || shown}", group] } +
              after_unread(Array(result.pins)).map { |source, reason, group| ["after: #{source}", "read nothing: #{reason}", group] }
@@ -529,7 +529,7 @@ module Branchout
           {"returns" => shown, "value" => whole, "inputs" => group.map { |pin| input_hash(pin.input) }}.compact
         },
         "exceptions" => result.exceptions.map { |finding| finding_hash(finding) },
-        "timed_out" => Array(result.timed_out).map { |pin| input_hash(pin.input) },
+        "timed_out" => result.timed_out.map { |pin| input_hash(pin.input) },
         "after" => after(Array(result.pins)).map { |source, shown, whole, group|
           {"after" => source, "is" => shown, "value" => whole, "inputs" => group.map { |pin| input_hash(pin.input) }}.compact
         } + after_unread(Array(result.pins)).map { |source, reason, group|

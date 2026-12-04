@@ -350,7 +350,7 @@ A coding agent adding tests can see that a branch was missed and still not know 
 
 The method follows concolic testing ([DART](https://doi.org/10.1145/1065010.1065036), [CUTE](https://doi.org/10.1145/1094811.1094816)) and LLM-guided concolic work such as [ConcoLLMic](https://concollmic.github.io/). branchout is inspired by concolic testing but does no symbolic solving. The agent proposes inputs from the branch frontier.
 
-From a checkout of this repository, `ruby bin/branchout` runs the same command as `branchout`. The seed file holds one input, `[0]`. `--verbose` prints the whole report: the run settings of the strategies that ran and the counts, then `COVERED` (the input that took each arm), `FRONTIER` (each arm no input took, with `path`, the arms `nearest` took), `RETURNED` (each value and the inputs that returned it), `EXCEPTIONS` (one record for each input that raised), `AFTER` when an input has an `after` (each value it read and the inputs that read it), `NOT COUNTED`, `OPERATORS`, and `BOUNDARIES`. Without it, the report keeps the counts, the `FRONTIER` arms that an input reached, one line each under the `nearest` input to change, one line for each decision that no input reached, one line for each returned value, and one line for each error and the place that raised it, as in [Try it without an app](#try-it-without-an-app). `--json` holds every field of the whole report.
+From a checkout of this repository, `ruby bin/branchout` runs the same command as `branchout`. The seed file holds one input, `[0]`. `--verbose` prints the whole report: the run settings of the strategies that ran and the counts, then `COVERED` (the input that took each arm), `FRONTIER` (each arm no input took, with `path`, the arms `nearest` took), `RETURNED` (each value and the inputs that returned it), `EXCEPTIONS` (one record for each input that raised), `TIMED OUT` when a call ran past `--timeout`, `AFTER` when an input has an `after` (each value it read and the inputs that read it), `NOT COUNTED`, `OPERATORS`, and `BOUNDARIES`. Without it, the report keeps the counts, the `FRONTIER` arms that an input reached, one line each under the `nearest` input to change, one line for each decision that no input reached, one line for each returned value, and one line for each error and the place that raised it, as in [Try it without an app](#try-it-without-an-app). `--json` holds every field of the whole report.
 
 ```sh
 ruby bin/branchout explore examples/magic_value.rb MagicValue.classify \
@@ -424,7 +424,7 @@ While searching, pass `--strategy inputs --random 0` and keep `--seed` fixed, so
 | `--random N` | `16` | Number of random samples |
 | `--mutate-cap N` | `256` | Literal-mutation budget |
 | `--strategy LIST` | `inputs,mutate,random` | Comma-separated strategies, in the order below |
-| `--timeout SEC` | `1` | Per-input timeout. Must be > 0 |
+| `--timeout SEC` | `1` | Per-input timeout. Must be > 0. A call that runs past it is listed under `TIMED OUT`, not under `EXCEPTIONS`: it counts no arm, and no emitted test pins it |
 | `--verbose` | off | Print the whole text report: the run settings, every covered arm, and each frontier arm's `path`. `explore` only. Refused with `--json`, which always holds all of it |
 | `--json` | off | Print JSON on stdout instead of the text report |
 | `--json-out PATH` | | Write the JSON report |
@@ -627,7 +627,7 @@ ln -s /path/to/branchout/skills/branchout .agents/skills/branchout
 - A path is a set of arms, not an order. `&&`, `||`, `||=`, and `&&=` are not arms; `OPERATORS` lists them. `while` and `until` record a body arm; a condition that ran but did not enter the body is recovered from the line count.
 - A modifier `unless` can put `then` and `else` at the same location. The arm name in the id distinguishes them.
 - Only a bare call, a `self.` call, and a call on a bare `new(...)` in the same file are followed. An Enumerable method called that way, such as `select(&:ok?)` in a class that includes `Enumerable`, reaches the `each` the file defines. A call on another receiver, such as `Other.new.check(x)`, is not. When the entry reaches no arm, `explore` warns on stderr; target the method that branches instead. `--emit-tests` still pins each input's return value or error.
-- `Timeout.timeout` does not stop every block. If the timeout backtrace has no target line, `loc` is the method definition line.
+- `--timeout` uses `Timeout.timeout`, which does not stop every block, such as a C call that never checks for interrupts.
 - An unsatisfiable condition stays on the frontier. In `examples/arithmetic.rb`, `x == 114514 && x == 0` is one.
 - The random and mutation domains above are narrow on purpose.
 - Coverage is process-global. Run the CLI in its own process.

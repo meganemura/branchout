@@ -22,6 +22,7 @@ module Branchout
       :frontier, #: Array[Arm]
       :exceptions, #: Array[Finding]
       :pins, #: Array[Pin]
+      :timed_out, #: Array[Pin]
       :requires, #: Array[String]
       :load_paths, #: Array[String]
       :target_required, #: bool
@@ -234,7 +235,8 @@ module Branchout
       covered = arms.select(&:covered).sort_by(&:id)
       frontier = arms.reject(&:covered).sort_by(&:id)
       findings = collect_findings(executions)
-      pins = collect_pins(target, executions, covered, findings)
+      pins = collect_pins(target, executions.reject(&:timed_out), covered, findings)
+      timed_out = collect_pins(target, executions.select(&:timed_out), [], [])
 
       Result.new(
         command: @command,
@@ -253,6 +255,7 @@ module Branchout
         frontier: frontier,
         exceptions: findings,
         pins: pins,
+        timed_out: timed_out,
         requires: @requires,
         load_paths: @load_paths,
         target_required: runner.target_required,

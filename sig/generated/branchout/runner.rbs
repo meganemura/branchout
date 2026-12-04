@@ -21,6 +21,8 @@ module Branchout
     # the value differed as a whole, or the keys of a returned Hash whose
     # values differed.
     # +observed+ is the Observation of what the input's after read, or nil.
+    # +timed_out+ is true when explore's own timeout stopped the call, which
+    # then has no value, no error, and no arm an emitted test could take.
     class Execution < Struct[Input | untyped | ExceptionInfo? | Array[Integer?] | branches | Array[String]? | Symbol? | bool | varying | Observation?]
       attr_accessor input(): Input
 
@@ -42,8 +44,10 @@ module Branchout
 
       attr_accessor observed(): Observation?
 
-      def self.new: (?input: Input, ?value: untyped, ?error: ExceptionInfo?, ?lines: Array[Integer?], ?branches: branches, ?path_ids: Array[String]?, ?origin: Symbol?, ?thawed: bool, ?varying: varying, ?observed: Observation?) -> instance
-                  | ({ ?input: Input, ?value: untyped, ?error: ExceptionInfo?, ?lines: Array[Integer?], ?branches: branches, ?path_ids: Array[String]?, ?origin: Symbol?, ?thawed: bool, ?varying: varying, ?observed: Observation? }) -> instance
+      attr_accessor timed_out(): bool
+
+      def self.new: (?input: Input, ?value: untyped, ?error: ExceptionInfo?, ?lines: Array[Integer?], ?branches: branches, ?path_ids: Array[String]?, ?origin: Symbol?, ?thawed: bool, ?varying: varying, ?observed: Observation?, ?timed_out: bool) -> instance
+                  | ({ ?input: Input, ?value: untyped, ?error: ExceptionInfo?, ?lines: Array[Integer?], ?branches: branches, ?path_ids: Array[String]?, ?origin: Symbol?, ?thawed: bool, ?varying: varying, ?observed: Observation?, ?timed_out: bool }) -> instance
     end
 
     # What an input's after read once the call returned or raised. +varying+
@@ -82,6 +86,13 @@ module Branchout
 
       def self.new: (?class_name: String, ?message: String, ?loc: String?, ?stable_message: bool, ?name: Symbol?, ?exact_message: String?, ?message_pattern: String?) -> instance
                   | ({ ?class_name: String, ?message: String, ?loc: String?, ?stable_message: bool, ?name: Symbol?, ?exact_message: String?, ?message_pattern: String? }) -> instance
+    end
+
+    # What explore's own timeout raises in the call. It is not a
+    # Timeout::Error, so it is told from one the method raises itself, such
+    # as Net::ReadTimeout, and not a StandardError, so a bare rescue in the
+    # method does not swallow it.
+    class TimedOut < Exception
     end
 
     # +arms+ is nil when the callee's file holds no coverage to count from.
@@ -190,8 +201,9 @@ module Branchout
     # : (Input, bool) -> Execution
     def attempt: (Input, bool) -> Execution
 
-    # : (Input, bool) -> [untyped, ExceptionInfo?]
-    def outcome: (Input, bool) -> [ untyped, ExceptionInfo? ]
+    # [the value, the error the method raised, whether explore's timeout stopped it]
+    # : (Input, bool) -> [untyped, ExceptionInfo?, bool]
+    def outcome: (Input, bool) -> [ untyped, ExceptionInfo?, bool ]
 
     # Only a run inside a suite, which has a host, refuses lets.
     # : [T] (Host, Input) { () -> T } -> T
@@ -351,8 +363,8 @@ module Branchout
   end
 
   class Runner::ExceptionInfo
-    # : (Exception, String, String, ?fallback_line: Integer?) -> Runner::ExceptionInfo
-    def self.from: (Exception, String, String, ?fallback_line: Integer?) -> Runner::ExceptionInfo
+    # : (Exception, String, String) -> Runner::ExceptionInfo
+    def self.from: (Exception, String, String) -> Runner::ExceptionInfo
 
     # A report line holds the whole message, so each line break, with the
     # blanks around it, becomes one space. Other whitespace is part of

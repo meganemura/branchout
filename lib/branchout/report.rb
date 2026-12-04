@@ -43,6 +43,7 @@ module Branchout
       frontier_brief(lines, result.frontier)
       returned_brief(lines, returned(Array(result.pins), pin_keys))
       exceptions_brief(lines, result.exceptions)
+      timed_out_brief(lines, Array(result.timed_out), result.timeout)
       after_brief(lines, after(Array(result.pins)), after_unread(Array(result.pins)))
       not_pinned_brief(lines, result.covered.reject(&:pinned))
       pinned_by_class_brief(lines, result.pins, pin_keys) if tests
@@ -261,6 +262,18 @@ module Branchout
       end
     end
 
+    # explore's own timeout stopped these calls, which raised nothing, so
+    # they are not under EXCEPTIONS: a slow call needs a longer timeout, and
+    # one that never ends is a finding of its own.
+    #: (Array[String], Array[Engine::Pin], Integer | Float) -> void
+    def timed_out_brief(lines, pins, timeout)
+      return if pins.empty?
+
+      lines << "" << "TIMED OUT (each call ran past --timeout #{format_timeout(timeout)} s, so explore counted no arm it took and no test pins it; " \
+                     "raise --timeout for a slow call)"
+      pins.each { |pin| lines << shown_input(pin) }
+    end
+
     # What each after read, once its call returned or raised, as
     # [source, shown, value, pins], grouped as RETURNED groups what the
     # calls returned. A call's value and its after are told apart, so a
@@ -289,17 +302,15 @@ module Branchout
       after.source
     end
 
-    # The inputs whose after read nothing, as [source, reason, pins].
+    # The inputs whose after read nothing, as [source, reason, pins]. A
+    # call that timed out has no pin, so only new or a setup call raising
+    # leaves an after unread.
     #: (Array[Engine::Pin]) -> Array[[String, String, Array[Engine::Pin]]]
     def after_unread(pins)
       unread = pins.select { |pin| pin.input.after && !pin.observed }
-      grouped = unread.group_by { |pin| [after_source(pin), unread_reason(pin)] } #: Hash[[String, String], Array[Engine::Pin]]
-      grouped.sort_by(&:first).map { |(source, reason), group| [source, reason, group] }
-    end
-
-    #: (Engine::Pin) -> String
-    def unread_reason(pin)
-      pin.error&.class_name == "Timeout::Error" ? "the call timed out" : "new or a setup call raised before the call"
+      unread.group_by { |pin| after_source(pin) }.sort_by(&:first).map do |source, group|
+        [source, "new or a setup call raised before the call", group]
+      end
     end
 
     #: (Array[String], Array[after_row], Array[[String, String, Array[Engine::Pin]]]) -> void
@@ -385,6 +396,8 @@ module Branchout
       section(lines, "FRONTIER", result.frontier) { |arm| [*frontier_lines(arm), "path: #{format_path(arm.path)}"] }
       section(lines, "RETURNED", returned(Array(result.pins), pin_keys)) { |shown, whole, group| ["returns: #{whole || shown}", *group.map { |pin| "input: #{pin.input.text}" }] }
       section(lines, "EXCEPTIONS", result.exceptions) { |finding| finding_lines(finding) }
+      timed_out = Array(result.timed_out)
+      section(lines, "TIMED OUT", timed_out) { |pin| ["input: #{pin.input.text}"] } unless timed_out.empty?
       read = after(Array(result.pins)).map { |source, shown, whole, group| ["after: #{source}", "is: #{whole || shown}", group] } +
              after_unread(Array(result.pins)).map { |source, reason, group| ["after: #{source}", "read nothing: #{reason}", group] }
       unless read.empty?
@@ -421,6 +434,7 @@ module Branchout
           {"returns" => shown, "value" => whole, "inputs" => group.map { |pin| input_hash(pin.input) }}.compact
         },
         "exceptions" => result.exceptions.map { |finding| finding_hash(finding) },
+        "timed_out" => Array(result.timed_out).map { |pin| input_hash(pin.input) },
         "after" => after(Array(result.pins)).map { |source, shown, whole, group|
           {"after" => source, "is" => shown, "value" => whole, "inputs" => group.map { |pin| input_hash(pin.input) }}.compact
         } + after_unread(Array(result.pins)).map { |source, reason, group|

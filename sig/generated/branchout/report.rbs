@@ -86,6 +86,12 @@ module Branchout
     # : (Array[String], Array[Engine::Finding]) -> void
     def self?.exceptions_brief: (Array[String], Array[Engine::Finding]) -> void
 
+    # explore's own timeout stopped these calls, which raised nothing, so
+    # they are not under EXCEPTIONS: a slow call needs a longer timeout, and
+    # one that never ends is a finding of its own.
+    # : (Array[String], Array[Engine::Pin], Integer | Float) -> void
+    def self?.timed_out_brief: (Array[String], Array[Engine::Pin], Integer | Float) -> void
+
     # What each after read, once its call returned or raised, as
     # [source, shown, value, pins], grouped as RETURNED groups what the
     # calls returned. A call's value and its after are told apart, so a
@@ -97,12 +103,11 @@ module Branchout
     # : (Engine::Pin) -> String
     def self?.after_source: (Engine::Pin) -> String
 
-    # The inputs whose after read nothing, as [source, reason, pins].
+    # The inputs whose after read nothing, as [source, reason, pins]. A
+    # call that timed out has no pin, so only new or a setup call raising
+    # leaves an after unread.
     # : (Array[Engine::Pin]) -> Array[[String, String, Array[Engine::Pin]]]
     def self?.after_unread: (Array[Engine::Pin]) -> Array[[ String, String, Array[Engine::Pin] ]]
-
-    # : (Engine::Pin) -> String
-    def self?.unread_reason: (Engine::Pin) -> String
 
     # : (Array[String], Array[after_row], Array[[String, String, Array[Engine::Pin]]]) -> void
     def self?.after_brief: (Array[String], Array[after_row], Array[[ String, String, Array[Engine::Pin] ]]) -> void

@@ -412,7 +412,7 @@ Finished in 0.00228 seconds (files took 0.07051 seconds to load)
 このリポジトリのチェックアウトでは、`ruby bin/branchout` が `branchout` と同じコマンドを実行する。
 種ファイルの入力は `[0]` の 1 件である。
 `--verbose` はレポート全体を出す。
-動いた戦略の実行の設定と件数のあとに、`COVERED`（各腕を通った入力）、`FRONTIER`（どの入力も通らなかった各腕と、`nearest` が通った腕の `path`）、`RETURNED`（各値と、それを返した入力）、`EXCEPTIONS`（例外を出した入力ごとに 1 件）、`after` を持つ入力があるときの `AFTER`（読んだ値ごとに、それを読んだ入力）、`NOT COUNTED`、`OPERATORS`、`BOUNDARIES` が続く。
+動いた戦略の実行の設定と件数のあとに、`COVERED`（各腕を通った入力）、`FRONTIER`（どの入力も通らなかった各腕と、`nearest` が通った腕の `path`）、`RETURNED`（各値と、それを返した入力）、`EXCEPTIONS`（例外を出した入力ごとに 1 件）、`--timeout` を超えた呼び出しがあるときの `TIMED OUT`、`after` を持つ入力があるときの `AFTER`（読んだ値ごとに、それを読んだ入力）、`NOT COUNTED`、`OPERATORS`、`BOUNDARIES` が続く。
 付けないときのレポートは、件数と、入力が届いた `FRONTIER` の腕を、変えるべき `nearest` の入力の下に 1 行ずつと、どの入力も届かなかった決定ごとに 1 行と、返した値ごとに 1 行と、例外とそれを出した場所ごとに 1 行を残す。
 [アプリなしで試す](#アプリなしで試す) の出力がその形である。
 `--json` は、レポート全体のすべての項目を持つ。
@@ -502,7 +502,7 @@ BOUNDARIES
 | `--random N` | `16` | ランダム標本の個数 |
 | `--mutate-cap N` | `256` | リテラル変異の予算 |
 | `--strategy LIST` | `inputs,mutate,random` | 戦略をカンマ区切りで、下の表の順に実行する |
-| `--timeout SEC` | `1` | 入力 1 件の制限時間。0 より大きいこと |
+| `--timeout SEC` | `1` | 入力 1 件の制限時間。0 より大きいこと。これを超えた呼び出しは `EXCEPTIONS` ではなく `TIMED OUT` に載り、腕を数えず、書き出すテストも固定しない |
 | `--verbose` | オフ | テキストのレポート全体を出す。実行の設定、通った腕すべて、フロンティアの各腕の `path` を含む。`explore` のみ。`--json` は常にそのすべてを含むので、一緒に指定すると断る |
 | `--json` | オフ | テキストの代わりに JSON を標準出力へ出す |
 | `--json-out PATH` | | JSON レポートを書く |
@@ -976,7 +976,7 @@ branchout を bundle している Rails アプリでは、`bin/rails hyperdrive:
   入口がどの腕にも届かないとき、`explore` は stderr に警告を出す。
   この場合は分岐するメソッドを対象にする。
   それでも `--emit-tests` は入力ごとの戻り値または例外を固定する。
-- `Timeout.timeout` はすべてのブロックを止められない。タイムアウトのバックトレースに対象行が無いとき、`loc` はメソッド定義行になる。
+- `--timeout` は `Timeout.timeout` を使うので、割り込みを確かめない C の呼び出しのように、止められないブロックがある。
 - 充足できない条件はフロンティアに残る。`examples/arithmetic.rb` の `x == 114514 && x == 0` がそれである。
 - 上のランダムと変異の範囲は、意図して狭い。
 - Coverage はプロセス全体で 1 系統である。CLI は別プロセスで実行する。

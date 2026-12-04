@@ -2140,7 +2140,37 @@ class CLITest < Minitest::Test
     end
   end
 
-  def test_timeout_is_a_finding
+  # explore's own --timeout stops the call, and the method raised nothing,
+  # so the input is not an exception of the method and no test pins it.
+  def test_an_input_past_the_timeout_is_listed_as_timed_out_and_not_pinned
+    Dir.mktmpdir do |dir|
+      target = File.join(dir, "slow.rb")
+      File.write(target, "module Slow\n  def self.wait(seconds)\n    sleep seconds\n    seconds > 1 ? :long : :short\n  end\nend\n")
+      path = write_inputs(dir, { "inputs" => [[0.01], [5]] })
+      test = File.join(dir, "slow_test.rb")
+      stdout, stderr, status = run_cli("explore", target, "Slow.wait", "--strategy", "inputs", "--random", "0", "--timeout", "0.2",
+                                       "--inputs", path, "--emit-tests", test)
+      assert status.success?, stderr
+      assert_includes stdout, "raised: none\n"
+      refute_includes stdout, "EXCEPTIONS"
+      assert_includes stdout, "\nTIMED OUT (each call ran past --timeout 0.2 s, so explore counted no arm it took and no test pins it; " \
+                              "raise --timeout for a slow call)\n[5]\n"
+      refute_includes File.read(test), "Timeout"
+      _out, err, test_status = Open3.capture3(RbConfig.ruby, test)
+      assert test_status.success?, err
+
+      json, stderr, status = run_cli("explore", target, "Slow.wait", "--strategy", "inputs", "--random", "0", "--timeout", "0.2",
+                                     "--inputs", path, "--json")
+      assert status.success?, stderr
+      report = JSON.parse(json)
+      assert_equal [], report["exceptions"]
+      assert_equal [{ "args" => [5], "kwargs" => {} }], report["timed_out"]
+    end
+  end
+
+  # A call that never ends takes the arms it reached before the timeout,
+  # but no test can take them, so they stay on the frontier.
+  def test_an_input_that_timed_out_covers_no_arm
     Dir.mktmpdir do |dir|
       path = write_inputs(dir, { "inputs" => [{ "args" => [1] }] })
       stdout, stderr, status = run_cli(
@@ -2148,9 +2178,9 @@ class CLITest < Minitest::Test
         "--strategy", "inputs", "--random", "0", "--timeout", "0.2", "--inputs", path
       )
       assert status.success?, stderr
-      assert_includes stdout, "class: Timeout::Error"
-      assert_includes stdout, "message: execution expired"
-      assert_includes stdout, "loc: test/fixtures/spin.rb:4"
+      assert_includes stdout, "arms_covered: 0\n"
+      assert_includes stdout, "EXCEPTIONS\n(none)\n"
+      assert_includes stdout, "\nTIMED OUT\ninput: [1]\n"
     end
   end
 

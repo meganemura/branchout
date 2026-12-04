@@ -25,6 +25,8 @@ module Branchout
     # the value differed as a whole, or the keys of a returned Hash whose
     # values differed.
     # +observed+ is the Observation of what the input's after read, or nil.
+    # +timed_out+ is true when explore's own timeout stopped the call, which
+    # then has no value, no error, and no arm an emitted test could take.
     Execution = Struct.new(
       :input, #: Input
       :value, #: untyped
@@ -36,6 +38,7 @@ module Branchout
       :thawed, #: bool
       :varying, #: varying
       :observed, #: Observation?
+      :timed_out, #: bool
       keyword_init: true
     )
     # What an input's after read once the call returned or raised. +varying+
@@ -63,6 +66,12 @@ module Branchout
       :message_pattern, #: String?
       keyword_init: true
     )
+    # What explore's own timeout raises in the call. It is not a
+    # Timeout::Error, so it is told from one the method raises itself, such
+    # as Net::ReadTimeout, and not a StandardError, so a bare rescue in the
+    # method does not swallow it.
+    class TimedOut < Exception; end # rubocop:disable Lint/InheritException
+
     # +arms+ is nil when the callee's file holds no coverage to count from.
     Callee = Struct.new(
       :name, #: String
@@ -153,7 +162,7 @@ module Branchout
     # the run and its error has no message to compare.
     #: (Execution) -> void
     def compare_with_second_run(run)
-      return if run.error&.class_name == "Timeout::Error"
+      return if run.timed_out
 
       again = attempt(run.input, run.thawed)
       run.observed.varying = again.observed ? Runner.differing(run.observed.value, again.observed.value) : :whole if run.observed
@@ -208,19 +217,25 @@ module Branchout
     def attempt(input, thawed)
       @observed = nil
       host = @host
-      value, error = host ? refusing_lets(host, input) { outcome(input, thawed) } : outcome(input, thawed)
-      data = extract(Coverage.result(stop: false, clear: true))
+      value, error, timed_out = host ? refusing_lets(host, input) { outcome(input, thawed) } : outcome(input, thawed)
+      counted = extract(Coverage.result(stop: false, clear: true))
+      # A call that did not end took arms no emitted test can take, so it
+      # counts none, as the table from loading, which holds every arm at 0.
+      data = timed_out ? @template : counted
       Execution.new(input: input, value: value, error: error, lines: data[:lines], branches: data[:branches], thawed: thawed,
-                    observed: @observed)
+                    observed: @observed, timed_out: timed_out)
     end
 
-    #: (Input, bool) -> [untyped, ExceptionInfo?]
+    # [the value, the error the method raised, whether explore's timeout stopped it]
+    #: (Input, bool) -> [untyped, ExceptionInfo?, bool]
     def outcome(input, thawed)
-      [invoke(input, thawed), nil]
+      [invoke(input, thawed), nil, false]
     rescue Error
       raise
+    rescue TimedOut
+      [nil, nil, true]
     rescue Exception => e # rubocop:disable Lint/RescueException
-      [nil, ExceptionInfo.from(e, @target.display_path, @target.path, fallback_line: @target.ranges.first&.begin)]
+      [nil, ExceptionInfo.from(e, @target.display_path, @target.path), false]
     end
 
     # Only a run inside a suite, which has a host, refuses lets.
@@ -571,7 +586,7 @@ module Branchout
       end
       begin
         value = timed(&run)
-      rescue Error, Timeout::Error
+      rescue Error, TimedOut
         raise
       rescue Exception # rubocop:disable Lint/RescueException
         read_after(input, scope, entered)
@@ -583,7 +598,7 @@ module Branchout
 
     #: [T] () { () -> T } -> T
     def timed(&run)
-      @timeout ? Timeout.timeout(@timeout) { run.call } : run.call
+      @timeout ? Timeout.timeout(@timeout, TimedOut) { run.call } : run.call
     end
 
     # When new or a setup call raised, no call left a state to read, and
@@ -599,7 +614,7 @@ module Branchout
         @observed = Observation.new(value: timed { scope.eval(after.source, "(input)") })
       rescue Error
         raise
-      rescue Timeout::Error
+      rescue TimedOut
         raise Error, "the after #{after.source.inspect} of the input #{Canon.json(input.to_h)} did not end within the timeout. Fix the after."
       rescue Exception => e # rubocop:disable Lint/RescueException
         raise Error, "the after #{after.source.inspect} of the input #{Canon.json(input.to_h)} raised #{e.class}: " \
@@ -618,7 +633,7 @@ module Branchout
     #: [T] (Input) { () -> T } -> T
     def built_by_input(input)
       yield
-    rescue Error, Timeout::Error
+    rescue Error, TimedOut
       raise
     rescue Exception => e # rubocop:disable Lint/RescueException
       frames = e.backtrace_locations.to_a
@@ -717,8 +732,8 @@ module Branchout
   end
 
   class Runner::ExceptionInfo
-    #: (Exception, String, String, ?fallback_line: Integer?) -> Runner::ExceptionInfo
-    def self.from(exception, display_path, real_path, fallback_line: nil)
+    #: (Exception, String, String) -> Runner::ExceptionInfo
+    def self.from(exception, display_path, real_path)
       raw = exception.message.to_s
       # A cut from 0 is a String, empty when the message is.
       clean = one_line(raw.gsub(/#<[^>]*>/, "#<obj>").gsub(/0x[0-9a-f]+/i, "0xID"))[0, 180] #: String
@@ -726,9 +741,6 @@ module Branchout
       whole = one_line(raw) == clean
       stable = pattern.nil? && whole
       loc = locate(exception, display_path, real_path)
-      if loc.nil? && fallback_line && exception.is_a?(Timeout::Error)
-        loc = "#{display_path}:#{fallback_line}"
-      end
       # RBS gives NameError#name as a String, but Ruby gives the Symbol.
       named_error = exception.name if exception.is_a?(NameError) #: Object?
       missing = named_error if named_error.is_a?(Symbol)

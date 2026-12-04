@@ -244,7 +244,10 @@ module Branchout
       frontier = arms.reject(&:covered).sort_by(&:id)
       findings = collect_findings(executions)
       pins = collect_pins(target, executions.reject(&:timed_out), covered, findings)
-      timed_out = collect_pins(target, executions.select(&:timed_out), [], [])
+      # Every call that ran past the timeout is listed, whatever made its
+      # input: a hang the search found has no other place in the report.
+      timed = executions.select(&:timed_out)
+      timed_out = pins_of(target, timed, timed.map { |execution| execution.input.canonical }.uniq)
 
       Result.new(
         command: @command,
@@ -348,9 +351,15 @@ module Branchout
 
     #: (Target, Array[Runner::Execution], Array[Arm], Array[Finding]) -> Array[Pin]
     def collect_pins(target, executions, covered, findings)
-      by_input = executions.to_h { |execution| [execution.input.canonical, execution] }
       keys = executions.select { |execution| execution.origin == :inputs }.map { |execution| execution.input.canonical } |
              covered.filter_map { |arm| arm.input&.canonical } | findings.map { |finding| finding.input.canonical }
+      pins_of(target, executions, keys)
+    end
+
+    # A pin for the execution of each of +keys+, the inputs' canonical JSON.
+    #: (Target, Array[Runner::Execution], Array[String]) -> Array[Pin]
+    def pins_of(target, executions, keys)
+      by_input = executions.to_h { |execution| [execution.input.canonical, execution] }
       listed = listed_places
       keys.sort.map do |key|
         execution = by_input[key]

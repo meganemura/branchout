@@ -19,8 +19,8 @@ module Branchout
     # The default leads with what to act on: the counts, then each arm an
     # input reached but did not take. The run settings and the covered arms
     # are in +verbose+ and in the JSON.
-    # : (Engine::Result, ?tests: String?, ?verbose: bool, ?verbose_flag: String, ?pin_keys: Array[String]) -> String
-    def self?.text: (Engine::Result, ?tests: String?, ?verbose: bool, ?verbose_flag: String, ?pin_keys: Array[String]) -> String
+    # : (Engine::Result, ?tests: String?, ?verbose: bool, ?verbose_flag: String, ?timeout_flag: String, ?pin_keys: Array[String]) -> String
+    def self?.text: (Engine::Result, ?tests: String?, ?verbose: bool, ?verbose_flag: String, ?timeout_flag: String, ?pin_keys: Array[String]) -> String
 
     # : (Array[String], Array[Engine::Arm]) -> void
     def self?.frontier_brief: (Array[String], Array[Engine::Arm]) -> void
@@ -139,11 +139,18 @@ module Branchout
     # : (Array[String], Array[Engine::Finding], Hash[String, Integer?]) -> void
     def self?.exceptions_brief: (Array[String], Array[Engine::Finding], Hash[String, Integer?]) -> void
 
+    # The inputs the summary counts include the calls that timed out, which
+    # took no arm, so it says how many of them did.
+    # : (Engine::Result) -> String
+    def self?.timed_out_count: (Engine::Result) -> String
+
     # explore's own timeout stopped these calls, which raised nothing, so
     # they are not under EXCEPTIONS: a slow call needs a longer timeout, and
     # one that never ends is a finding of its own.
-    # : (Array[String], Array[Engine::Pin], Integer | Float) -> void
-    def self?.timed_out_brief: (Array[String], Array[Engine::Pin], Integer | Float) -> void
+    # +timeout_flag+ is the name the reader sets the timeout by: the CLI's
+    # flag, or explore's keyword inside a suite.
+    # : (Array[String], Array[Engine::Pin], Integer | Float, String) -> void
+    def self?.timed_out_brief: (Array[String], Array[Engine::Pin], Integer | Float, String) -> void
 
     # What each after read, once its call returned or raised, as
     # [source, shown, value, pins], grouped as RETURNED groups what the

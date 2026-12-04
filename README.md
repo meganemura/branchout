@@ -424,7 +424,7 @@ While searching, pass `--strategy inputs --random 0` and keep `--seed` fixed, so
 | `--random N` | `16` | Number of random samples |
 | `--mutate-cap N` | `256` | Literal-mutation budget |
 | `--strategy LIST` | `inputs,mutate,random` | Comma-separated strategies, in the order below |
-| `--timeout SEC` | `1` | Per-input timeout. Must be > 0. A call that runs past it is listed under `TIMED OUT`, not under `EXCEPTIONS`: it counts no arm, and no emitted test pins it |
+| `--timeout SEC` | `1` | Per-input timeout. Must be > 0. A call that runs past it is listed under `TIMED OUT`, not under `EXCEPTIONS`, whichever strategy made its input: it counts no arm, and no emitted test pins it |
 | `--verbose` | off | Print the whole text report: the run settings, every covered arm, and each frontier arm's `path`. `explore` only. Refused with `--json`, which always holds all of it |
 | `--json` | off | Print JSON on stdout instead of the text report |
 | `--json-out PATH` | | Write the JSON report |

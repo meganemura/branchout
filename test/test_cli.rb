@@ -2255,7 +2255,7 @@ class CLITest < Minitest::Test
       assert status.success?, stderr
       assert_includes stdout, "raised: none\n"
       refute_includes stdout, "EXCEPTIONS"
-      assert_includes stdout, "\nTIMED OUT (each call ran past --timeout 0.2 s, so explore counted no arm it took and no test pins it; " \
+      assert_includes stdout, "\nTIMED OUT (each call ran past the 0.2 s timeout, so explore counted no arm it took and no test pins it; " \
                               "raise --timeout for a slow call)\n[5]\n"
       refute_includes File.read(test), "Timeout"
       _out, err, test_status = Open3.capture3(RbConfig.ruby, test)
@@ -2267,6 +2267,22 @@ class CLITest < Minitest::Test
       report = JSON.parse(json)
       assert_equal [], report["exceptions"]
       assert_equal [{ "args" => [5], "kwargs" => {} }], report["timed_out"]
+    end
+  end
+
+  # A hang the search found, on a value no inputs file holds, is listed too:
+  # the reader cannot find that value anywhere else, and the summary does
+  # not count it as an input that took an arm.
+  def test_a_random_input_past_the_timeout_is_listed_as_timed_out
+    Dir.mktmpdir do |dir|
+      target = File.join(dir, "hang.rb")
+      File.write(target, "module Hang\n  def self.f(n)\n    loop {} if n == 7\n    n > 3 ? :big : :small\n  end\nend\n")
+      path = write_inputs(dir, { "inputs" => [[1], [5]] })
+      stdout, stderr, status = run_cli("explore", target, "Hang.f", "--inputs", path, "--seed", "1", "--timeout", "0.3")
+      assert status.success?, stderr
+      assert_includes stdout, "covered: 3 of 4 arms by 14 inputs (1 timed out)\n"
+      assert_includes stdout, "\nTIMED OUT (each call ran past the 0.3 s timeout, so explore counted no arm it took and no test pins it; " \
+                              "raise --timeout for a slow call)\n[7]\n"
     end
   end
 

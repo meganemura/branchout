@@ -125,6 +125,18 @@ class ExploreTest < Minitest::Test
     end
   end
 
+  # Inside a suite the reader sets the timeout by explore's keyword, so the
+  # report names that, not the CLI's flag.
+  def test_a_call_past_the_timeout_names_the_keyword_that_raises_it
+    Dir.mktmpdir do |dir|
+      report = File.join(dir, "report.txt")
+      stdout, stderr, status = run_suite("#{SUITE}/slow_explore_test.rb", "REPORT_TO" => report)
+      assert status.success?, stdout + stderr
+      assert_includes File.read(report), "\nTIMED OUT (each call ran past the 0.2 s timeout, so explore counted no arm it took and no test pins it; " \
+                                         "raise timeout: for a slow call)\n[5]\n"
+    end
+  end
+
   def test_rspec_inputs_reach_the_example_helpers
     Dir.mktmpdir do |dir|
       env = {"EMIT_TO" => File.join(dir, "pantry_spec.rb"), "REPORT_TO" => File.join(dir, "report.txt")}

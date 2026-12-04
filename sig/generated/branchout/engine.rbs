@@ -251,6 +251,10 @@ module Branchout
     # : (Target, Array[Runner::Execution], Array[Arm], Array[Finding]) -> Array[Pin]
     def collect_pins: (Target, Array[Runner::Execution], Array[Arm], Array[Finding]) -> Array[Pin]
 
+    # A pin for the execution of each of +keys+, the inputs' canonical JSON.
+    # : (Target, Array[Runner::Execution], Array[String]) -> Array[Pin]
+    def pins_of: (Target, Array[Runner::Execution], Array[String]) -> Array[Pin]
+
     # : (Target, Runner::Execution) -> Array[Cover]
     def covers_of: (Target, Runner::Execution) -> Array[Cover]
 

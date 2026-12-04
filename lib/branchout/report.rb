@@ -28,22 +28,22 @@ module Branchout
     # The default leads with what to act on: the counts, then each arm an
     # input reached but did not take. The run settings and the covered arms
     # are in +verbose+ and in the JSON.
-    #: (Engine::Result, ?tests: String?, ?verbose: bool, ?verbose_flag: String, ?pin_keys: Array[String]) -> String
-    def text(result, tests: nil, verbose: false, verbose_flag: "--verbose", pin_keys: [])
+    #: (Engine::Result, ?tests: String?, ?verbose: bool, ?verbose_flag: String, ?timeout_flag: String, ?pin_keys: Array[String]) -> String
+    def text(result, tests: nil, verbose: false, verbose_flag: "--verbose", timeout_flag: "--timeout", pin_keys: [])
       return full_text(result, pin_keys) if verbose
 
       total = result.covered.length + result.frontier.length
       raised = result.exceptions.length
       lines = [
         "branchout #{result.command} #{result.target} #{result.entry}",
-        "covered: #{result.covered.length} of #{total} arms by #{count(result.executions, "input")}",
+        "covered: #{result.covered.length} of #{total} arms by #{count(result.executions, "input")}#{timed_out_count(result)}",
         "raised: #{raised.zero? ? "none" : count(raised, "input")}"
       ]
       lines << "tests: #{Target.display_path(tests)}" if tests
       frontier_brief(lines, result.frontier)
       returned_brief(lines, returned(Array(result.pins), pin_keys))
       exceptions_brief(lines, result.exceptions, listed(Array(result.pins)))
-      timed_out_brief(lines, Array(result.timed_out), result.timeout)
+      timed_out_brief(lines, result.timed_out, result.timeout, timeout_flag)
       after_brief(lines, after(Array(result.pins)), after_unread(Array(result.pins)))
       not_pinned_brief(lines, result.covered.reject(&:pinned))
       pinned_by_class_brief(lines, Array(result.pins), pin_keys) if tests
@@ -346,15 +346,24 @@ module Branchout
       end
     end
 
+    # The inputs the summary counts include the calls that timed out, which
+    # took no arm, so it says how many of them did.
+    #: (Engine::Result) -> String
+    def timed_out_count(result)
+      result.timed_out.empty? ? "" : " (#{result.timed_out.length} timed out)"
+    end
+
     # explore's own timeout stopped these calls, which raised nothing, so
     # they are not under EXCEPTIONS: a slow call needs a longer timeout, and
     # one that never ends is a finding of its own.
-    #: (Array[String], Array[Engine::Pin], Integer | Float) -> void
-    def timed_out_brief(lines, pins, timeout)
+    # +timeout_flag+ is the name the reader sets the timeout by: the CLI's
+    # flag, or explore's keyword inside a suite.
+    #: (Array[String], Array[Engine::Pin], Integer | Float, String) -> void
+    def timed_out_brief(lines, pins, timeout, timeout_flag)
       return if pins.empty?
 
-      lines << "" << "TIMED OUT (each call ran past --timeout #{format_timeout(timeout)} s, so explore counted no arm it took and no test pins it; " \
-                     "raise --timeout for a slow call)"
+      lines << "" << "TIMED OUT (each call ran past the #{format_timeout(timeout)} s timeout, so explore counted no arm it took and no test pins it; " \
+                     "raise #{timeout_flag} for a slow call)"
       pins.each { |pin| lines << shown_input(pin) }
     end
 

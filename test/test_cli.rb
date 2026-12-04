@@ -333,6 +333,37 @@ class CLITest < Minitest::Test
     end
   end
 
+  # A value that holds itself has no literal and no end to walk, so the
+  # place where it reaches itself again is pinned by its class.
+  def test_a_value_that_holds_itself_is_pinned_where_it_reaches_itself_by_its_class
+    Dir.mktmpdir do |dir|
+      target = File.join(dir, "cycle.rb")
+      File.write(target, <<~RUBY)
+        module Cycle
+          Node = Struct.new(:name, :parent)
+          def self.f(n)
+            if n > 0
+              a = [n]
+              a << a
+            else
+              node = Node.new("x", nil)
+              node.parent = node
+              node
+            end
+          end
+        end
+      RUBY
+      inputs = write_inputs(dir, { "inputs" => [[1], [-1]] })
+      test = File.join(dir, "cycle_test.rb")
+      stdout, stderr, status = run_cli("explore", target, "Cycle.f", "--inputs", inputs, "--strategy", "inputs", "--emit-tests", test)
+      assert status.success?, stderr
+      assert_includes stdout, "returns [1, an Array] for [1]\n"
+      assert_includes stdout, "returns Cycle::Node.new(name: \"x\", parent: a Cycle::Node) for [-1]\n"
+      _out, err, test_status = Open3.capture3(RbConfig.ruby, test)
+      assert test_status.success?, err
+    end
+  end
+
   # A class named by a letter or two reads wrong alone ("a S"), so its
   # line keeps the namespace, as the value does.
   def test_a_short_class_name_keeps_its_namespace_in_a_shown_line

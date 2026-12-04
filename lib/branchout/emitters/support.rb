@@ -458,10 +458,12 @@ module Branchout
 
       # A value with no Ruby literal, such as a Set or a Struct, is pinned by
       # its class. An anonymous class has no stable name, so its nearest
-      # named superclass stands in.
+      # named superclass stands in. A Cycle stands for an object of the
+      # class it holds.
       #: (untyped) -> String
       def class_literal(value)
-        value.class.ancestors.find { |mod| mod.is_a?(Class) && mod.name }.name
+        klass = value.is_a?(Runner::Cycle) ? value.of : value.class #: untyped
+        klass.ancestors.find { |mod| mod.is_a?(Class) && mod.name }.name
       end
 
       # A Symbol key takes the key: form, as the keyword of a call does.

@@ -95,6 +95,17 @@ module Branchout
     class TimedOut < Exception
     end
 
+    # Where a value reaches an Array, a Hash, a Set, a Struct, or a Data it
+    # is already inside, such as an Array appended to itself or a node
+    # whose parent is itself. It stands for that object as a part with no
+    # literal does, by its class, since a walk of the value would not end.
+    class Cycle
+      attr_reader of: Class
+
+      # : (Class) -> void
+      def initialize: (Class) -> void
+    end
+
     # +arms+ is nil when the callee's file holds no coverage to count from.
     class Callee < Struct[String | Integer?]
       attr_accessor name(): String
@@ -203,6 +214,26 @@ module Branchout
 
     # : (Input, bool) -> Execution
     def attempt: (Input, bool) -> Execution
+
+    # +value+ as it is, or, when it holds itself, a copy with a Cycle at
+    # each place it reaches an object it is already inside. The report and
+    # the emitters walk a value into its parts, and none of those walks
+    # would end on a cycle.
+    # : (untyped) -> untyped
+    def self.without_cycles: (untyped) -> untyped
+
+    # : (untyped) -> bool
+    def self.container?: (untyped) -> bool
+
+    # : (untyped) -> Array[untyped]
+    def self.parts: (untyped) -> Array[untyped]
+
+    # +inside+ holds the containers on the way from the top to +value+.
+    # : (untyped, Hash[untyped, bool]) -> bool
+    def self.cyclic?: (untyped, Hash[untyped, bool]) -> bool
+
+    # : (untyped, Hash[untyped, bool]) -> untyped
+    def self.acyclic: (untyped, Hash[untyped, bool]) -> untyped
 
     # [the value, the error the method raised, whether explore's timeout stopped it]
     # : (Input, bool) -> [untyped, ExceptionInfo?, bool]

@@ -72,6 +72,19 @@ module Branchout
     # method does not swallow it.
     class TimedOut < Exception; end # rubocop:disable Lint/InheritException
 
+    # Where a value reaches an Array, a Hash, a Set, a Struct, or a Data it
+    # is already inside, such as an Array appended to itself or a node
+    # whose parent is itself. It stands for that object as a part with no
+    # literal does, by its class, since a walk of the value would not end.
+    class Cycle
+      attr_reader :of #: Class
+
+      #: (Class) -> void
+      def initialize(of)
+        @of = of
+      end
+    end
+
     # +arms+ is nil when the callee's file holds no coverage to count from.
     Callee = Struct.new(
       :name, #: String
@@ -225,9 +238,67 @@ module Branchout
       # A call that did not end took arms no emitted test can take, so it
       # counts none, as the table from loading, which holds every arm at 0.
       data = timed_out ? @template : counted
-      Execution.new(input: input, value: value, error: error, lines: data[:lines], branches: data[:branches], thawed: thawed,
-                    observed: @observed, timed_out: timed_out)
+      observed = @observed
+      observed.value = Runner.without_cycles(observed.value) if observed
+      Execution.new(input: input, value: Runner.without_cycles(value), error: error, lines: data[:lines], branches: data[:branches],
+                    thawed: thawed, observed: observed, timed_out: timed_out)
     end
+
+    # +value+ as it is, or, when it holds itself, a copy with a Cycle at
+    # each place it reaches an object it is already inside. The report and
+    # the emitters walk a value into its parts, and none of those walks
+    # would end on a cycle.
+    #: (untyped) -> untyped
+    def self.without_cycles(value)
+      seen = {} #: Hash[untyped, bool]
+      inside = {} #: Hash[untyped, bool]
+      cyclic?(value, seen.compare_by_identity) ? acyclic(value, inside.compare_by_identity) : value
+    end
+
+    #: (untyped) -> bool
+    def self.container?(value)
+      value.is_a?(Array) || value.is_a?(Hash) || value.is_a?(Set) || value.is_a?(Struct) || value.is_a?(Data)
+    end
+
+    #: (untyped) -> Array[untyped]
+    def self.parts(value)
+      case value
+      when Hash then value.values
+      when Struct, Data then value.to_h.values
+      else value.to_a
+      end
+    end
+
+    # +inside+ holds the containers on the way from the top to +value+.
+    #: (untyped, Hash[untyped, bool]) -> bool
+    def self.cyclic?(value, inside)
+      return false unless container?(value)
+      return true if inside.key?(value)
+
+      inside[value] = true
+      found = parts(value).any? { |part| cyclic?(part, inside) }
+      inside.delete(value)
+      found
+    end
+
+    #: (untyped, Hash[untyped, bool]) -> untyped
+    def self.acyclic(value, inside)
+      return value unless container?(value)
+      return Cycle.new(value.class) if inside.key?(value)
+
+      inside[value] = true
+      copy = ->(part) { acyclic(part, inside) }
+      result = case value
+        when Array then value.map(&copy)
+        when Hash then value.transform_values(&copy)
+        when Set then Set.new(value.map(&copy))
+        when Data then value.with(**value.to_h.transform_values(&copy))
+        else value.dup.tap { |dup| value.each_pair { |key, part| dup[key] = copy.(part) } }
+      end
+      inside.delete(value)
+      result
+    end
+    private_class_method :container?, :parts, :cyclic?, :acyclic
 
     # [the value, the error the method raised, whether explore's timeout stopped it]
     #: (Input, bool) -> [untyped, ExceptionInfo?, bool]

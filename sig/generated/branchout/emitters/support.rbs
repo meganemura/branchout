@@ -195,7 +195,8 @@ module Branchout
 
       # A value with no Ruby literal, such as a Set or a Struct, is pinned by
       # its class. An anonymous class has no stable name, so its nearest
-      # named superclass stands in.
+      # named superclass stands in. A Cycle stands for an object of the
+      # class it holds.
       # : (untyped) -> String
       def self?.class_literal: (untyped) -> String
 

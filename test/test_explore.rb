@@ -153,7 +153,7 @@ class ExploreTest < Minitest::Test
     refute status.success?, stdout + stderr
     # Ruby 3.3 quotes the method name with a backtick.
     assert_includes stdout.gsub(/\s+/, " ").sub("`create'", "'create'"),
-                    "Branchout::Error: the input {\"args\":[{\"ruby\":\"create(:part)\"}],\"kwargs\":{}} raised NoMethodError in its own Ruby " \
+                    "Branchout::Error: the input [{\"ruby\":\"create(:part)\"}] raised NoMethodError in its own Ruby " \
                     "before Ticket.attributes_from ran: undefined method 'create' for an instance of TicketExploreTest. " \
                     "Fix the input: a bare create or build needs FactoryBot::Syntax::Methods in the suite; " \
                     "without it write FactoryBot.create."
@@ -294,18 +294,19 @@ class ExploreTest < Minitest::Test
   # The savepoint reason holds only for a let the input made. The spec
   # reads its let before explore, so only the missing let is the reason.
   def test_an_input_that_reads_a_let_is_refused
-    read = "the input {\"args\":[\"tea\"],\"kwargs\":{},\"receiver\":{\"ruby\":\"Pantry.new(cook)\"}} reads let(:cook) " \
+    read = "reads let(:cook) " \
            "of the exploring test, which the emitted test does not have."
     made = " A let an input reads first is made in that input's rolled-back savepoint and kept for the next input."
     build = " Build it in the input's Ruby."
     rspec = ["-I", SUITE, "-rrspec/core", "-e", "exit RSpec::Core::Runner.run(ARGV)", "--"]
     stdout, stderr, status = Open3.capture3(RbConfig.ruby, "-Ilib", *rspec, "#{SUITE}/pantry_let_spec.rb", chdir: ROOT)
     refute status.success?, stdout + stderr
-    assert_includes stdout.gsub(/\s+/, " "), "Branchout::Error: #{read}#{build}"
+    # The spec's input is the second of its list, the test's the first.
+    assert_includes stdout.gsub(/\s+/, " "), "Branchout::Error: inputs[1] #{read}#{build}"
 
     stdout, stderr, status = run_suite("#{SUITE}/pantry_let_test.rb")
     refute status.success?, stdout + stderr
-    assert_includes stdout.gsub(/\s+/, " "), "Branchout::Error: #{read}#{made}#{build}"
+    assert_includes stdout.gsub(/\s+/, " "), "Branchout::Error: inputs[0] #{read}#{made}#{build}"
   end
 
   # The refused explore ran its input before it found the let, so the

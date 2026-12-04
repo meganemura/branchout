@@ -224,6 +224,10 @@ module Branchout
 
     private
 
+    # Each input of the inputs file by its canonical JSON, at its first place there.
+    # : () -> Hash[String, Integer]
+    def listed_places: () -> Hash[String, Integer]
+
     # A require that names no file under the working directory is a
     # feature, as Ruby's own -r reads it: found on an -I directory, then on
     # the load path. Nil when it is found nowhere.

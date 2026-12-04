@@ -126,6 +126,8 @@ module Branchout
 
     attr_reader not_counted: Array[Callee]
 
+    @listed: Hash[String, Integer]
+
     @installed_dirs: Array[String]
 
     @required_new: [ String, Integer ]?
@@ -157,9 +159,10 @@ module Branchout
     # config/environment.rb sits beside config/puma.rb. Each +load_paths+
     # directory (-I) goes first, as ruby -I puts it.
     # +host+ is the test that runs explore from inside a suite, which loaded
-    # the target and the requires already.
-    # : (Target, timeout: Integer | Float | nil, ?requires: Array[String], ?load_paths: Array[String], ?host: Host?) -> void
-    def initialize: (Target, timeout: Integer | Float | nil, ?requires: Array[String], ?load_paths: Array[String], ?host: Host?) -> void
+    # the target and the requires already. +listed+ gives each input of the
+    # inputs file its place there, which an error names it by.
+    # : (Target, timeout: Integer | Float | nil, ?requires: Array[String], ?load_paths: Array[String], ?host: Host?, ?listed: Hash[String, Integer]) -> void
+    def initialize: (Target, timeout: Integer | Float | nil, ?requires: Array[String], ?load_paths: Array[String], ?host: Host?, ?listed: Hash[String, Integer]) -> void
 
     # An input runs with frozen Strings, as an emitted test's literals are.
     # Only when that raises FrozenError and unfrozen Strings do not does
@@ -310,6 +313,10 @@ module Branchout
     # test could pin, so explore stops and says which input to fix.
     # : (Input, Binding, bool) -> void
     def read_after: (Input, Binding, bool) -> void
+
+    # An input as an error names it, as the report does.
+    # : (Input) -> String
+    def named: (Input) -> String
 
     # FactoryBot's methods that a suite reaches bare only when it includes
     # FactoryBot::Syntax::Methods.

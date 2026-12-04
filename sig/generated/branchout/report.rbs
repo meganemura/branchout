@@ -41,8 +41,6 @@ module Branchout
 
     SHOWN_WIDTH: Integer
 
-    SHOWN_INPUT_WIDTH: Integer
-
     # The fewest characters a cut String keeps after the start it shares.
     SHOWN_PART: Integer
 
@@ -122,11 +120,13 @@ module Branchout
     # : (String, String) -> Integer
     def self?.shared_length: (String, String) -> Integer
 
-    # An input from the inputs file too long for a line is named by its
-    # place there, and by its note when it has one; --json and --verbose
-    # keep the whole input.
     # : (Engine::Pin) -> String
     def self?.shown_input: (Engine::Pin) -> String
+
+    # Each pinned input's place in the inputs file, by its canonical JSON,
+    # for a line that names an input with no pin at hand.
+    # : (Array[Engine::Pin]) -> Hash[String, Integer?]
+    def self?.listed: (Array[Engine::Pin]) -> Hash[String, Integer?]
 
     # An input as the JSON report writes it: the call, and the note of the
     # inputs file, so an entry pasted back keeps its reason.
@@ -136,8 +136,8 @@ module Branchout
     # : (Array[String], Array[returned_row]) -> void
     def self?.returned_brief: (Array[String], Array[returned_row]) -> void
 
-    # : (Array[String], Array[Engine::Finding]) -> void
-    def self?.exceptions_brief: (Array[String], Array[Engine::Finding]) -> void
+    # : (Array[String], Array[Engine::Finding], Hash[String, Integer?]) -> void
+    def self?.exceptions_brief: (Array[String], Array[Engine::Finding], Hash[String, Integer?]) -> void
 
     # explore's own timeout stopped these calls, which raised nothing, so
     # they are not under EXCEPTIONS: a slow call needs a longer timeout, and

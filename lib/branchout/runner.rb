@@ -108,6 +108,7 @@ module Branchout
     # @rbs @method: Method | UnboundMethod
     # @rbs @required_new: [String, Integer]?
     # @rbs @installed_dirs: Array[String]
+    # @rbs @listed: Hash[String, Integer]
 
     # +requires+ are files the target needs loaded first, such as its
     # library's entry file. They load after coverage starts, so the target
@@ -116,10 +117,12 @@ module Branchout
     # config/environment.rb sits beside config/puma.rb. Each +load_paths+
     # directory (-I) goes first, as ruby -I puts it.
     # +host+ is the test that runs explore from inside a suite, which loaded
-    # the target and the requires already.
-    #: (Target, timeout: Integer | Float | nil, ?requires: Array[String], ?load_paths: Array[String], ?host: Host?) -> void
-    def initialize(target, timeout:, requires: [], load_paths: [], host: nil)
+    # the target and the requires already. +listed+ gives each input of the
+    # inputs file its place there, which an error names it by.
+    #: (Target, timeout: Integer | Float | nil, ?requires: Array[String], ?load_paths: Array[String], ?host: Host?, ?listed: Hash[String, Integer]) -> void
+    def initialize(target, timeout:, requires: [], load_paths: [], host: nil, listed: {})
       @target = target
+      @listed = listed
       @timeout = timeout
       @requires = requires
       @load_paths = load_paths
@@ -245,7 +248,7 @@ module Branchout
       return result if read.empty?
 
       savepoint = " A let an input reads first is made in that input's rolled-back savepoint and kept for the next input." unless made.empty?
-      raise Error, "the input #{Canon.json(input.to_h)} reads #{read.map { |name| "let(:#{name})" }.join(", ")} " \
+      raise Error, "#{named(input)} reads #{read.map { |name| "let(:#{name})" }.join(", ")} " \
                    "of the exploring test, which the emitted test does not have.#{savepoint} Build it in the input's Ruby."
     end
 
@@ -615,11 +618,18 @@ module Branchout
       rescue Error
         raise
       rescue TimedOut
-        raise Error, "the after #{after.source.inspect} of the input #{Canon.json(input.to_h)} did not end within the timeout. Fix the after."
+        raise Error, "the after #{after.source.inspect} of #{named(input)} did not end within the timeout. Fix the after."
       rescue Exception => e # rubocop:disable Lint/RescueException
-        raise Error, "the after #{after.source.inspect} of the input #{Canon.json(input.to_h)} raised #{e.class}: " \
+        raise Error, "the after #{after.source.inspect} of #{named(input)} raised #{e.class}: " \
                      "#{ExceptionInfo.one_line(e.message)}. Fix the after."
       end
+    end
+
+    # An input as an error names it, as the report does.
+    #: (Input) -> String
+    def named(input)
+      shown = input.shown(@listed[input.canonical])
+      shown == input.text ? "the input #{shown}" : shown
     end
 
     # FactoryBot's methods that a suite reaches bare only when it includes
@@ -642,7 +652,7 @@ module Branchout
 
       factory = " a bare #{e.name} or build needs FactoryBot::Syntax::Methods in the suite; without it write FactoryBot.#{e.name}." if
         e.is_a?(NoMethodError) && FACTORY_METHODS.include?(e.name)
-      raise Error, "the input #{Canon.json(input.to_h)} raised #{e.class} in its own Ruby before #{@target.entry} ran: " \
+      raise Error, "#{named(input)} raised #{e.class} in its own Ruby before #{@target.entry} ran: " \
                    "#{ExceptionInfo.one_line(e.message)}. Fix the input#{factory ? ":#{factory}" : "."}"
     end
 

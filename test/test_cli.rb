@@ -274,6 +274,38 @@ class CLITest < Minitest::Test
     end
   end
 
+  # A long input from the inputs file is named by its place there and its
+  # note on every line of the report and in an error, as RETURNED names it,
+  # so a line fits and the input is found in the file.
+  def test_a_long_input_is_named_by_its_place_in_every_section_and_error
+    Dir.mktmpdir do |dir|
+      target = File.join(dir, "stamp.rb")
+      File.write(target, <<~TARGET)
+        module Stamp
+          def self.at(source)
+            raise ArgumentError, "no stamp" if source.empty?
+
+            Object.new
+          end
+        end
+      TARGET
+      long = { "ruby" => "%w[" + ("word " * 12) + "]" }
+      none = { "ruby" => "Array.new(0) { |index| \"word \" * index }.compact" }
+      inputs = write_inputs(dir, { "inputs" => [{ "args" => [none], "note" => "nothing" },
+                                                { "args" => [long], "note" => "many words" }] })
+      test = File.join(dir, "stamp_test.rb")
+      stdout, stderr, status = run_cli("explore", target, "Stamp.at", "--inputs", inputs, "--strategy", "inputs", "--emit-tests", test)
+      assert status.success?, stderr
+      assert_includes stdout, "\nEXCEPTIONS\nArgumentError at #{target}:3 raised by inputs[0] (nothing): no stamp\n"
+      assert_includes stdout, "\nvalue is an Object: inputs[1] (many words)\n"
+
+      inputs = write_inputs(dir, { "inputs" => [{ "args" => [long], "note" => "many words", "after" => { "ruby" => "nope" } }] })
+      _stdout, stderr, status = run_cli("explore", target, "Stamp.at", "--inputs", inputs, "--strategy", "inputs")
+      refute status.success?
+      assert_match(/\Abranchout: the after "nope" of inputs\[0\] \(many words\) raised NameError: /, stderr)
+    end
+  end
+
   # A Data that holds a part with no literal is pinned by its literal
   # parts, so RETURNED groups and shows it by them, with the part that has
   # none by its class, and does not read every such value as one.
@@ -782,7 +814,7 @@ class CLITest < Minitest::Test
     Dir.mktmpdir do |dir|
       [
         [{"inputs" => [{"args" => [1], "new" => [5], "after" => {"ruby" => "fixture_account.nope"}}]},
-         "branchout: the after \"fixture_account.nope\" of the input {\"after\":{\"ruby\":\"fixture_account.nope\"},\"args\":[1],\"kwargs\":{},\"new\":{\"args\":[5],\"kwargs\":{}}} " \
+         "branchout: the after \"fixture_account.nope\" of inputs[0] " \
          "raised NoMethodError: undefined method 'nope' for an instance of FixtureAccount. Fix the after.\n"],
         [{"inputs" => [{"args" => [1], "new" => [5], "after" => {"ruby" => "a if b"}}]},
          "branchout: #{dir}/inputs.json inputs[0] after \"a if b\" is not one expression such as \"cart.items\"; read several values as one Array or Hash\n"],
@@ -828,7 +860,7 @@ class CLITest < Minitest::Test
       stdout, stderr, status = run_cli("explore", "test/fixtures/account.rb", "FixtureAccount#withdraw", "--strategy", "inputs", "--inputs", inputs, "--emit-tests", out)
       assert status.success?, stderr
       assert_includes stdout, "\n[Object.new, 1] is [an Object, 1] for inputs[0]\n"
-      assert_includes stdout, "\n[Object.new, 1][0] is an Object: {\"after\":{\"ruby\":\"[Object.new, 1]\"},\"args\":[1],\"new\":{\"args\":[5]}}\n"
+      assert_includes stdout, "\n[Object.new, 1][0] is an Object: inputs[0]\n"
       assert_includes File.read(out), "    value = [Object.new, 1]\n    assert_kind_of Object, value[0]\n    assert_equal([value[0], 1], value)\n"
     end
   end
@@ -2320,7 +2352,7 @@ class CLITest < Minitest::Test
       )
       refute status.success?
       assert_equal "", stdout
-      assert_equal "branchout: the input {\"args\":[{\"ruby\":\"raise ArgumentError, 'no row'\"}],\"kwargs\":{}} raised ArgumentError " \
+      assert_equal "branchout: the input [{\"ruby\":\"raise ArgumentError, 'no row'\"}] raised ArgumentError " \
                    "in its own Ruby before FixtureSpin.forever ran: no row. Fix the input.\n", stderr
     end
   end

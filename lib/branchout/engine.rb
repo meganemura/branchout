@@ -190,7 +190,7 @@ module Branchout
       enqueue.call(mutated, :mutate)
       enqueue.call(randoms, :random)
 
-      runner = Runner.new(target, timeout: @timeout, requires: @requires, load_paths: @load_paths, host: @host)
+      runner = Runner.new(target, timeout: @timeout, requires: @requires, load_paths: @load_paths, host: @host, listed: listed_places)
       executions = plan.map do |input, origin|
         execution = runner.execute(input)
         execution.origin = origin
@@ -200,6 +200,14 @@ module Branchout
     end
 
     private
+
+    # Each input of the inputs file by its canonical JSON, at its first place there.
+    #: () -> Hash[String, Integer]
+    def listed_places
+      listed = {} #: Hash[String, Integer]
+      @user_inputs.each_with_index { |input, at| listed[input.canonical] ||= at }
+      listed
+    end
 
     # A require that names no file under the working directory is a
     # feature, as Ruby's own -r reads it: found on an -I directory, then on
@@ -343,8 +351,7 @@ module Branchout
       by_input = executions.to_h { |execution| [execution.input.canonical, execution] }
       keys = executions.select { |execution| execution.origin == :inputs }.map { |execution| execution.input.canonical } |
              covered.filter_map { |arm| arm.input&.canonical } | findings.map { |finding| finding.input.canonical }
-      listed = {} #: Hash[String, Integer]
-      @user_inputs.each_with_index { |input, at| listed[input.canonical] ||= at }
+      listed = listed_places
       keys.sort.map do |key|
         execution = by_input[key]
         Pin.new(

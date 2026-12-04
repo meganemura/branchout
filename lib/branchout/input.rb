@@ -219,6 +219,20 @@ module Branchout
       Canon.json(short_h)
     end
 
+    SHOWN_WIDTH = 50 #: Integer
+    
+    # How a line of the report or an error names this input: its text, or,
+    # when that is longer than SHOWN_WIDTH and the input is the one at
+    # +listed_at+ in the inputs file, that place and its note, so the line
+    # fits and the input is found in the file. --json and --verbose keep
+    # the whole input.
+    #: (Integer?) -> String
+    def shown(listed_at)
+      return text unless text.length > SHOWN_WIDTH && listed_at
+    
+      note ? "inputs[#{listed_at}] (#{note})" : "inputs[#{listed_at}]"
+    end
+
     #: () -> Hash[String, plain]
     def short_h
       hash = to_h

@@ -42,11 +42,11 @@ module Branchout
       lines << "tests: #{Target.display_path(tests)}" if tests
       frontier_brief(lines, result.frontier)
       returned_brief(lines, returned(Array(result.pins), pin_keys))
-      exceptions_brief(lines, result.exceptions)
+      exceptions_brief(lines, result.exceptions, listed(Array(result.pins)))
       timed_out_brief(lines, Array(result.timed_out), result.timeout)
       after_brief(lines, after(Array(result.pins)), after_unread(Array(result.pins)))
       not_pinned_brief(lines, result.covered.reject(&:pinned))
-      pinned_by_class_brief(lines, result.pins, pin_keys) if tests
+      pinned_by_class_brief(lines, Array(result.pins), pin_keys) if tests
       not_counted_brief(lines, Array(result.not_counted))
       operators_brief(lines, Array(result.operators))
       boundaries_brief(lines, Array(result.boundaries))
@@ -120,7 +120,6 @@ module Branchout
     end
 
     SHOWN_WIDTH = 72 #: Integer
-    SHOWN_INPUT_WIDTH = 50 #: Integer
     # The fewest characters a cut String keeps after the start it shares.
     SHOWN_PART = 16 #: Integer
 
@@ -305,15 +304,16 @@ module Branchout
       length
     end
 
-    # An input from the inputs file too long for a line is named by its
-    # place there, and by its note when it has one; --json and --verbose
-    # keep the whole input.
     #: (Engine::Pin) -> String
     def shown_input(pin)
-      text = pin.input.text
-      return text unless text.length > SHOWN_INPUT_WIDTH && pin.listed_at
+      pin.input.shown(pin.listed_at)
+    end
 
-      pin.input.note ? "inputs[#{pin.listed_at}] (#{pin.input.note})" : "inputs[#{pin.listed_at}]"
+    # Each pinned input's place in the inputs file, by its canonical JSON,
+    # for a line that names an input with no pin at hand.
+    #: (Array[Engine::Pin]) -> Hash[String, Integer?]
+    def listed(pins)
+      pins.to_h { |pin| [pin.input.canonical, pin.listed_at] }
     end
 
     # An input as the JSON report writes it: the call, and the note of the
@@ -331,8 +331,8 @@ module Branchout
       groups.each { |shown, _, group| lines << "returns #{shown} for #{group.map { |pin| shown_input(pin) }.join(", ")}" }
     end
 
-    #: (Array[String], Array[Engine::Finding]) -> void
-    def exceptions_brief(lines, findings)
+    #: (Array[String], Array[Engine::Finding], Hash[String, Integer?]) -> void
+    def exceptions_brief(lines, findings, listed)
       return if findings.empty?
 
       lines << "" << "EXCEPTIONS"
@@ -340,7 +340,8 @@ module Branchout
       # message would print once for each input that reached it.
       findings.group_by { |finding| [finding.class_name, finding.loc] }.each do |(name, loc), group|
         first = group.first
-        by = group.one? ? first.input.text : "#{count(group.length, "input")}, such as #{first.input.text}"
+        shown = first.input.shown(listed[first.input.canonical])
+        by = group.one? ? shown : "#{count(group.length, "input")}, such as #{shown}"
         lines << "#{name}#{" at #{loc}" if loc} raised by #{by}: #{first.message}"
       end
     end
@@ -438,11 +439,13 @@ module Branchout
       parts = pinned_by_class(pins, pin_keys)
       return if parts.empty?
 
+      places = listed(pins)
+
       lines << "" << "PINNED BY CLASS (the emitted tests check only the class of these returned values, which have no Ruby literal; " \
                      "assert what matters in each by hand)"
       parts.each do |path, name, inputs|
         more = inputs.length - SHOWN_INPUTS
-        lines << "#{path} is #{Emitters::Support.article(name)}: #{inputs.first(SHOWN_INPUTS).map(&:text).join(", ")}#{" and #{more} more" if more.positive?}"
+        lines << "#{path} is #{Emitters::Support.article(name)}: #{inputs.first(SHOWN_INPUTS).map { |input| input.shown(places[input.canonical]) }.join(", ")}#{" and #{more} more" if more.positive?}"
       end
     end
 

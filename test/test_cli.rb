@@ -333,6 +333,24 @@ class CLITest < Minitest::Test
     end
   end
 
+  # A class named by a letter or two reads wrong alone ("a S"), so its
+  # line keeps the namespace, as the value does.
+  def test_a_short_class_name_keeps_its_namespace_in_a_shown_line
+    Dir.mktmpdir do |dir|
+      target = File.join(dir, "a.rb")
+      File.write(target, <<~RUBY)
+        module A
+          S = Struct.new(:a, :b)
+          def self.f(n) = S.new("long text that is very long indeed and goes past the width of the line \#{n}", Time.at(0))
+        end
+      RUBY
+      inputs = write_inputs(dir, { "inputs" => [[-1], [-2]] })
+      stdout, stderr, status = run_cli("explore", target, "A.f", "--inputs", inputs, "--strategy", "inputs")
+      assert status.success?, stderr
+      assert_includes stdout, "\nreturns an A::S with a: "
+    end
+  end
+
   # Values that share a long start would read alike when cut at their
   # end, so each shows the leaf that tells it apart, deep in a Data too,
   # and a String the part where it parts from the others.

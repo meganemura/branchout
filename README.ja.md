@@ -271,7 +271,7 @@ branchout は、メソッド自身のリテラルとシード付きの標本か�
 `RETURNED` は、各入力が返した値を、値ごとにまとめて示す。
 カバレッジは入力が通った腕を数えるだけで、値は確かめない。
 それぞれの行を、メソッドが返すべき値と見比べる。
-1 行に収まらない Hash、Array、Struct、Data は、要素数かクラス名の最後の部分を示す。
+1 行に収まらない Hash、Array、Struct、Data は、要素数かクラス名の最後の部分を示す（その部分が 1、2 文字なら名前全体で、`an A::S`）。
 続けて、同じ要素数やクラスのほかの値と見分けられる葉を、入れ子の葉も含めて示す（`returns a Hash with items[0].name: "apple", items[0].cents: 100, count: 2, ...`）。
 収まらない String は、それだけでも葉としても、先頭を残し、先頭をいちばん長く共有する String と分かれるところを示す（`returns "step make-user returned...no item is known to have equaled the value"`）。
 Ruby リテラルの無い部分は、`Time` やレコードなど、そのクラスで示す。

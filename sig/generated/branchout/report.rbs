@@ -84,6 +84,12 @@ module Branchout
     # : (untyped) -> String
     def self?.value_text: (untyped) -> String
 
+    # The last part of a class's name leaves room for the leaves, and the
+    # value names the class whole. A last part of a letter or two, such as
+    # the S of A::S, keeps its namespace: alone it reads as a word ("a S").
+    # : (String) -> String
+    def self?.line_class_name: (String) -> String
+
     # : (untyped) -> String
     def self?.literal_text: (untyped) -> String
 

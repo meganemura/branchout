@@ -172,6 +172,15 @@ module Branchout
       end
     end
 
+    # The last part of a class's name leaves room for the leaves, and the
+    # value names the class whole. A last part of a letter or two, such as
+    # the S of A::S, keeps its namespace: alone it reads as a word ("a S").
+    #: (String) -> String
+    def line_class_name(name)
+      last = name.split("::").last.to_s
+      last.length > 2 ? last : name
+    end
+
     #: (untyped) -> String
     def literal_text(value)
       Emitters::Support.ruby_literal(Emitters::Support.marked(value))
@@ -191,10 +200,8 @@ module Branchout
       head = case value
         when Array then "an Array of #{value.length}"
         when Hash then "a Hash"
-        # The last part of a class's name leaves room for the leaves, and
-        # the value names the class whole.
-        when WithMembers then Emitters::Support.article(value.name.split("::").last.to_s)
-        else Emitters::Support.article(Emitters::Support.class_literal(value).split("::").last.to_s)
+        when WithMembers then Emitters::Support.article(line_class_name(value.name))
+        else Emitters::Support.article(line_class_name(Emitters::Support.class_literal(value)))
       end
       others = values.reject { |other| other.eql?(value) }.select { |other| same_shape?(other, value) }.map { |other| composite_leaves(other) }
       differs = ->(peer, path) { !peer.key?(path) || !peer[path].eql?(leaves[path]) }

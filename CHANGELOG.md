@@ -12,6 +12,7 @@
 - `EXCEPTIONS`, `PINNED BY CLASS`, and an error that stops explore, such as an after that raised, name a long input of the inputs file by its place and its note (`raised by inputs[1] (loop body starts on loop line): ...`), as `RETURNED` does. A short input keeps its text, which an error now writes as the report does (`the input [{"ruby":"create(:part)"}]`). Before, they wrote the whole input as JSON, 250 characters or more on a line.
 - `--help`, the skill, and the README state the exit status: 0 when the command finished, whatever the report holds, and 1 for a usage or input error printed as `branchout: ...` on stderr.
 - The skill says that a frontier arm's `loc` is the first line of the arm's body, not the line of the decision.
+- The skill and the README say that a value the method reads from `ENV` is pinned as this shell's value, and how to set it: in the `before` of every input that reads it, restored after each emitted test.
 - An input whose call runs past `--timeout` is listed under `TIMED OUT` (`timed_out` in `--json`), counts no arm, and gets no emitted test. Before, explore's own timeout was reported under `EXCEPTIONS` as the method raising `Timeout::Error`, and the emitted test pinned it with `assert_raises(Timeout::Error)`, which failed with `NameError` (the test does not require `timeout`) or, on a faster machine, because the method returned. A `Timeout::Error` the method raises itself, such as `Net::ReadTimeout`, is still an exception of the method.
 
 ## [0.2.0] - 2026-11-14

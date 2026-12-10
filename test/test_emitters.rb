@@ -422,7 +422,7 @@ class EmitterTest < Minitest::Test
   # word boundary, with a Hash outcome named by its keys.
   def test_names_keep_blank_arguments_and_cut_at_word_boundaries
     pin = ->(args, value, error = nil) {
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: value, error: error, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: value, error: error, covers: [], thawed: false)
     }
     receipt = { discount: 50, discount_cents: 0, due_cents: 999, lines: [{ qty: 1 }] }
     error = Branchout::Runner::ExceptionInfo.new(class_name: "ArgumentError")
@@ -450,7 +450,7 @@ class EmitterTest < Minitest::Test
     # argument by its kind, so a tree of arguments still reads.
     error = Branchout::Runner::ExceptionInfo.new(class_name: "QuintDriver::Unsupported")
     tree = [{ "kind" => "name", "name" => "l" }, { "kind" => "app", "args" => [{ "kind" => "int", "value" => -1 }] }]
-    nested = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: tree, kwargs: { "env" => 1 }), value: nil, error: error, covers: [])
+    nested = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: tree, kwargs: { "env" => 1 }), value: nil, error: error, covers: [], thawed: false)
     assert_match(/\Atest_name_l_app_args_1_env_1_raises_quint_driver\z/, Branchout::Emitters::Support.test_names([nested]).first)
 
     point = Struct.new(:x)
@@ -463,7 +463,7 @@ class EmitterTest < Minitest::Test
   # Inputs whose names would differ only in a digest are named by the leaves
   # that differ between them. A key one input lacks reads "none".
   def test_sibling_inputs_are_named_by_the_leaves_that_differ
-    pin = ->(args) { Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: :ok, error: nil, covers: []) }
+    pin = ->(args) { Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: :ok, error: nil, covers: [], thawed: false) }
     head = ->(fields) { { "methods" => [{ "id" => "m1" }], "tests" => [{ "id" => "t1", "head" => fields }] } }
     pins = [
       pin.([head.({ "status" => "fail", "error_class" => "Minitest::Assertion" })]),
@@ -487,7 +487,7 @@ class EmitterTest < Minitest::Test
   # reads "empty".
   def test_siblings_differ_in_keywords_new_setup_and_empty_values
     support = Branchout::Emitters::Support
-    pin = ->(input) { Branchout::Engine::Pin.new(input: input, value: :ok, error: nil, covers: []) }
+    pin = ->(input) { Branchout::Engine::Pin.new(input: input, value: :ok, error: nil, covers: [], thawed: false) }
     input = ->(**parts) { Branchout::Input.new(args: [], **parts) }
     call = ->(name, arg) { Branchout::Input::SetupCall.new(name, Branchout::Input.new(args: [arg])) }
     names = support.test_names([[{ "a" => [] }], [{ "a" => {} }], [{ "a" => 1 }]].map { |arg| pin.(Branchout::Input.new(args: [{ "x" => arg.first }])) })
@@ -512,7 +512,7 @@ class EmitterTest < Minitest::Test
     pins = [[date.(1), nil], [date.(1), date.(3)], [date.(5), date.(3)]].map do |start_at, end_at|
       receiver = Branchout::Input.new(args: [], kwargs: { "start_at" => start_at, "end_at" => end_at, "part_id" => part, "quantity" => 1 })
       Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [], kwargs: { "on" => date.(2) }, receiver: receiver),
-                                 value: :ok, error: nil, covers: [])
+                                 value: :ok, error: nil, covers: [], thawed: false)
     end
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(false, "Booking", :status, "Booking#status", "lib/booking.rb", File.join(ROOT, "lib/booking.rb"), [], [])
@@ -530,7 +530,7 @@ class EmitterTest < Minitest::Test
     # sibling to compare keywords with.
     pins = [Branchout::Input.new(args: [], kwargs: { "x" => 1, "y" => 1 }), Branchout::Input.new(args: [5], kwargs: { "x" => 2, "y" => 1 }),
             Branchout::Input.new(args: [], kwargs: { "x" => 3 })].map do |receiver|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [], receiver: receiver), value: :ok, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [], receiver: receiver), value: :ok, error: nil, covers: [], thawed: false)
     end
     spec = Branchout::Emitters.render("rspec", Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: []),
                                       target, File.join(ROOT, "spec/booking_spec.rb"))
@@ -543,7 +543,7 @@ class EmitterTest < Minitest::Test
   def test_hash_outcomes_are_named_by_the_entries_that_differ
     snapshot = ->(due, discount) { { lines: [{ sku: "A" }], discount: 10, due_cents: due, discount_cents: discount } }
     pins = [[1, snapshot.(0, 1000)], [2, snapshot.(900, 100)], [3, :none]].map do |arg, value|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: value, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: value, error: nil, covers: [], thawed: false)
     end
     assert_equal %w[test_1_returns_due_cents_0 test_2_returns_due_cents_900 test_3_returns_none],
                  Branchout::Emitters::Support.test_names(pins)
@@ -555,7 +555,7 @@ class EmitterTest < Minitest::Test
   # results differ only in its counts is named by the count that differs.
   def test_both_formats_name_hash_outcomes_by_the_same_leaves
     support = Branchout::Emitters::Support
-    pin = ->(arg, value) { Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: value, error: nil, covers: []) }
+    pin = ->(arg, value) { Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: value, error: nil, covers: [], thawed: false) }
     snapshot = ->(due, discount, cents) { { lines: [], discount: discount, due_cents: due, discount_cents: cents } }
     pins = [[0, 0, 0], [0, 100, 1000], [900, 10, 100], [100, 10, 0], [150, 0, 0]].each_with_index.map { |due, index| pin.(index, snapshot.(*due)) }
     assert_equal %w[test_0_returns_due_cents_0_and_discount_0 test_1_returns_due_cents_0_and_discount_100 test_2_returns_due_cents_900_and_discount_10
@@ -581,7 +581,7 @@ class EmitterTest < Minitest::Test
     pins = [%w[a_spec.rb reported], %w[b_spec.rb reported], %w[c_spec.rb flaky]].map do |file, disposition|
       doc = { "tests" => [{ "file" => file }] }
       Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [doc]), value: { "tests" => [{ "file" => file, "disposition" => disposition }] },
-                                 error: nil, covers: [])
+                                 error: nil, covers: [], thawed: false)
     end
     assert_equal ['returns "tests" => [{"disposition" => "reported", "file" => "a_spec.rb"}]',
                   'returns "tests" => [{"disposition" => "reported", "file" => "b_spec.rb"}]',
@@ -598,7 +598,7 @@ class EmitterTest < Minitest::Test
     # A leaf the method changed is not a repeat of its input, even at a path the input has.
     pins = [%w[open closed 1], %w[open merged 2], %w[open closed 3]].map do |given, state, id|
       Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [{ "state" => given, "id" => id }]),
-                                 value: { "state" => state, "id" => id }, error: nil, covers: [])
+                                 value: { "state" => state, "id" => id }, error: nil, covers: [], thawed: false)
     end
     assert_equal ['returns "state" => "closed", "id" => "1"', 'returns "state" => "merged", "id" => "2"', 'returns "state" => "closed", "id" => "3"'],
                  support.outcomes(pins).values
@@ -609,7 +609,7 @@ class EmitterTest < Minitest::Test
   # collection says empty.
   def test_hash_outcome_leaves_stop_at_three_and_at_the_length_limit
     support = Branchout::Emitters::Support
-    pin = ->(arg, value) { Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: value, error: nil, covers: []) }
+    pin = ->(arg, value) { Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: value, error: nil, covers: [], thawed: false) }
     base = { a: 0, b: 0, c: 0, d: 0 }
     pins = [pin.(0, base)] + %i[a b c d].each_with_index.map { |key, index| pin.(index + 1, base.merge(key => 1)) }
     assert_equal [3], support.outcomes(pins).values.map { |text| text.count(":") }.uniq
@@ -625,7 +625,7 @@ class EmitterTest < Minitest::Test
     modulo = ->(a, b) { { "kind" => "app", "opcode" => "imod", "args" => [{ "kind" => "int", "value" => a }, { "kind" => "int", "value" => b }] } }
     pins = [[7, 0], [-7, 3], [7, 3]].map do |a, b|
       Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [modulo.(a, b)], receiver: Branchout::Input.new(args: [[], []])),
-                                 value: :ok, error: nil, covers: [])
+                                 value: :ok, error: nil, covers: [], thawed: false)
     end
     assert_equal %w[test_value_7_and_value_0_returns_ok test_value_neg7_and_value_3_returns_ok test_value_7_and_value_3_returns_ok],
                  Branchout::Emitters::Support.test_names(pins)
@@ -636,7 +636,7 @@ class EmitterTest < Minitest::Test
   def test_a_leaf_inside_an_array_of_a_hash_argument_names_its_sibling
     doc = ->(name) { { "methods" => [{ "id" => "m01", "bare_name" => name }], "tests" => [] } }
     pins = %w[a b].map do |name|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [doc.(name)]), value: 0, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [doc.(name)]), value: 0, error: nil, covers: [], thawed: false)
     end
     assert_equal %w[test_bare_name_a_returns_0 test_bare_name_b_returns_0], Branchout::Emitters::Support.test_names(pins)
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
@@ -654,7 +654,7 @@ class EmitterTest < Minitest::Test
   # named by its items, never "none".
   def test_an_empty_array_beside_a_full_one_is_not_none
     pins = [[], [{ "id" => "k01" }]].map do |constants|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [{ "constants" => constants, "tests" => [1] }]), value: 0, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [{ "constants" => constants, "tests" => [1] }]), value: 0, error: nil, covers: [], thawed: false)
     end
     assert_equal %w[test_constants_empty_tests_1_returns_0 test_constants_1_tests_1_returns_0], Branchout::Emitters::Support.test_names(pins)
   end
@@ -670,7 +670,7 @@ class EmitterTest < Minitest::Test
             ".then do |f|\n  Parts.rows.replace([])\n  f\nend"]
     pins = taps.zip([true, false, true, false]).map do |tap, found|
       Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [Branchout::Code.parse("#{fact}#{tap}")]), value: { kind: "widget", found: found },
-                                 error: nil, covers: [])
+                                 error: nil, covers: [], thawed: false)
     end
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Parts", :attributes_from, "Parts.attributes_from", "lib/parts.rb", File.join(ROOT, "lib/parts.rb"), [],
@@ -691,7 +691,7 @@ class EmitterTest < Minitest::Test
                    .new(true, "Bill", :total, "Bill.total", "lib/bill.rb", File.join(ROOT, "lib/bill.rb"), [], [Struct.new(:name).new(:n)])
     names = lambda do |values, pin_keys: []|
       pins = values.each_with_index.map do |value, index|
-        Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [index]), value: value, error: nil, covers: [])
+        Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [index]), value: value, error: nil, covers: [], thawed: false)
       end
       result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
       %w[minitest rspec].map do |format|
@@ -713,7 +713,7 @@ class EmitterTest < Minitest::Test
     block = ".tap { |f| Parts.rows.replace([f.code, f.kind, f.name, f.code * 2, 'one more long piece', %s]) }"
     pins = [1, 2, 3].zip([true, false, false]).map do |item, found|
       Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [Branchout::Code.parse("#{fact}#{format(block, item)}")]),
-                                 value: { kind: "widget", found: found }, error: nil, covers: [])
+                                 value: { kind: "widget", found: found }, error: nil, covers: [], thawed: false)
     end
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Parts", :attributes_from, "Parts.attributes_from", "lib/parts.rb", File.join(ROOT, "lib/parts.rb"), [],
@@ -726,7 +726,7 @@ class EmitterTest < Minitest::Test
 
     befores = (1..3).map { |weight| %(FactoryBot.create(:part).tap { |p| p.update!(size: 1, name: "a long shared name here", weight: #{weight}) }) }
     pins = befores.each_with_index.map do |before, index|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1], before: Branchout::Code.parse(before)), value: index, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1], before: Branchout::Code.parse(before)), value: index, error: nil, covers: [], thawed: false)
     end
     result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
     spec = Branchout::Emitters.render("rspec", result, target, File.join(ROOT, "spec/parts_spec.rb"))
@@ -744,7 +744,7 @@ class EmitterTest < Minitest::Test
                "Shelf.reset!\nFactoryBot.create(:part).tap { |p| p.update!(size: 4) }",
                "Shelf.reset!\nFactoryBot.create(:part).tap { |p| p.update!(size: 5) }"]
     pins = befores.each_with_index.map do |before, index|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1], before: Branchout::Code.parse(before)), value: index, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1], before: Branchout::Code.parse(before)), value: index, error: nil, covers: [], thawed: false)
     end
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Parts", :count, "Parts.count", "lib/parts.rb", File.join(ROOT, "lib/parts.rb"), [], [Struct.new(:name).new(:n)])
@@ -755,7 +755,7 @@ class EmitterTest < Minitest::Test
                   "after FactoryBot.create(:part).tap { |p| p.update!(size: 4) }", "after FactoryBot.create(:part).tap { |p| p.update!(size: 5) }"],
                  spec.scan(/^ *context ['"](.*)['"] do$/).flatten
     pins = ['FactoryBot.create(:part, code: "A").tap { |p| p.x }', 'FactoryBot.create(:part, code: "B").tap { |p| p.y }'].map do |before|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1], before: Branchout::Code.parse(before)), value: 1, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1], before: Branchout::Code.parse(before)), value: 1, error: nil, covers: [], thawed: false)
     end
     spec = Branchout::Emitters.render("rspec", Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: []),
                                       target, File.join(ROOT, "spec/parts_spec.rb"))
@@ -768,7 +768,7 @@ class EmitterTest < Minitest::Test
     error = Branchout::Runner::ExceptionInfo.new(class_name: "Widget::PartNotFoundForThisLine")
     pins = [[call.("nil", 1), { kind: :plain }, nil], [call.('"Y"', 1), { kind: :Y }, nil], [call.('"Y"', 2), { kind: :Y }, nil],
             [call.('"missing"', 1), nil, error]].map do |arg, value, raised|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: value, error: raised, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: value, error: raised, covers: [], thawed: false)
     end
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Widget", :attributes_from, "Widget.attributes_from", "lib/widget.rb", File.join(ROOT, "lib/widget.rb"), [],
@@ -780,7 +780,7 @@ class EmitterTest < Minitest::Test
                  spec.scan(/^ *it ['"](.*)['"] do$/).flatten.sort
     long = Branchout::Runner::ExceptionInfo.new(class_name: "Widget::Parts::PartNotFoundForThisLineOfTheOrderError")
     texts = %w[alpha beta].map do |word|
-      pin = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: ["#{word} #{"x" * 60}"]), value: nil, error: long, covers: [])
+      pin = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: ["#{word} #{"x" * 60}"]), value: nil, error: long, covers: [], thawed: false)
       Branchout::Emitters.render("rspec", Branchout::Engine::Result.new(pins: [pin, pins[0]], requires: [], load_paths: [], private_calls: []),
                                  target, File.join(ROOT, "spec/widget_spec.rb")).scan(/^ *it ['"](.*)['"] do$/).flatten.first
     end
@@ -797,7 +797,7 @@ class EmitterTest < Minitest::Test
   def test_a_long_error_class_gives_way_to_the_facts_that_differ
     error = Branchout::Runner::ExceptionInfo.new(class_name: "Stock::Errors::PartNotFoundError")
     pins = %w[a_rather_long_kind_name_one a_rather_long_kind_name_two].map do |kind|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: ["A"], kwargs: { kind_name: kind }), value: nil, error: error, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: ["A"], kwargs: { kind_name: kind }), value: nil, error: error, covers: [], thawed: false)
     end
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Stock", :lookup, "Stock.lookup", "lib/stock.rb", File.join(ROOT, "lib/stock.rb"), [], [Struct.new(:name).new(:code)])
@@ -814,7 +814,7 @@ class EmitterTest < Minitest::Test
   def test_contexts_from_befores_are_named_by_the_keywords_that_differ
     add = ->(size) { Branchout::Code.parse(%(FactoryBot.create(:part, code: "A", size: #{size}, label: "some long label text that fills it"))) }
     pins = [add.(1), add.(2), Branchout::Code.parse("make(:other)"), nil].map do |before|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: ["A"], before: before), value: before ? :found : :missing, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: ["A"], before: before), value: before ? :found : :missing, error: nil, covers: [], thawed: false)
     end
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Stock", :lookup, "Stock.lookup", "lib/stock.rb", File.join(ROOT, "lib/stock.rb"), [], [Struct.new(:name).new(:code)])
@@ -829,7 +829,7 @@ class EmitterTest < Minitest::Test
     # a digest.
     pins = %w[1 2].map do |tail|
       before = Branchout::Code.parse(%(make(:part, "#{"x" * 80}#{tail}")))
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: ["A"], before: before), value: :found, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: ["A"], before: before), value: :found, error: nil, covers: [], thawed: false)
     end
     result = Branchout::Emitters.render("rspec", Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: []),
                                         target, File.join(ROOT, "spec/stock_spec.rb"))
@@ -847,7 +847,7 @@ class EmitterTest < Minitest::Test
                             %(FactoryBot.create(:membership, group_id: group.id, enabled: #{enabled})))
     end
     pins = %w[true false nil].map do |enabled|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [], before: before.(enabled)), value: enabled == "true" ? :member : :none, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [], before: before.(enabled)), value: enabled == "true" ? :member : :none, error: nil, covers: [], thawed: false)
     end
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Group", :status, "Group.status", "lib/group.rb", File.join(ROOT, "lib/group.rb"), [], [])
@@ -954,7 +954,7 @@ class EmitterTest < Minitest::Test
   def test_an_inputs_before_is_a_before_of_its_context
     stocked = Branchout::Input.new(args: ["bolt"], before: Branchout::Code.parse('create(:part, sku: "bolt")'))
     pins = [[stocked, :stocked], [Branchout::Input.new(args: ["bolt"]), :missing]].map do |input, value|
-      Branchout::Engine::Pin.new(input: input, value: value, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: input, value: value, error: nil, covers: [], thawed: false)
     end
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Ticket", :stocked, "Ticket.stocked", "lib/ticket.rb", File.join(ROOT, "lib/ticket.rb"), [], [Struct.new(:name).new(:sku)])
@@ -978,7 +978,7 @@ class EmitterTest < Minitest::Test
   # true, false, and nil are pinned as rubocop-rspec's BeEq and BeNil want.
   def test_rspec_pins_true_false_and_nil_with_be
     pins = [[1, true], [2, false], [3, nil]].map do |arg, value|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: value, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: value, error: nil, covers: [], thawed: false)
     end
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Flag", :of, "Flag.of", "lib/flag.rb", File.join(ROOT, "lib/flag.rb"), [], [Struct.new(:name).new(:n)])
@@ -994,7 +994,7 @@ class EmitterTest < Minitest::Test
   def test_a_digest_never_cuts_the_class_of_an_error
     error = Branchout::Runner::ExceptionInfo.new(class_name: "Widget::Parts::PartNotFoundForThisLineOfTheOrderErrorXXXXXXXXXXXXXXXXXXXXXXX")
     pins = %w[a b].map do |tail|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: ["#{"x" * 40}#{tail}"]), value: nil, error: error, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: ["#{"x" * 40}#{tail}"]), value: nil, error: error, covers: [], thawed: false)
     end
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Widget", :find, "Widget.find", "lib/widget.rb", File.join(ROOT, "lib/widget.rb"), [], [Struct.new(:name).new(:key)])
@@ -1018,7 +1018,7 @@ class EmitterTest < Minitest::Test
     ["build(:fact) { |f| f }", "build(:fact, b: 1) { |f| f }", "build(:fact)", "build", "build(:fact, \"b\" => 1)", "a; build(b: 1)", "x"].each do |source|
       assert_equal [], parts.(source), source
     end
-    pin = ->(source) { Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [Branchout::Code.parse(source)]), value: 0, error: nil, covers: []) }
+    pin = ->(source) { Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [Branchout::Code.parse(source)]), value: 0, error: nil, covers: [], thawed: false) }
     assert_equal %w[test_build_part_b_1_returns_0 test_build_line_b_1_returns_0],
                  support.test_names([pin.("build(:part, b: 1)"), pin.("build(:line, b: 1)")])
   end
@@ -1029,11 +1029,11 @@ class EmitterTest < Minitest::Test
     support = Branchout::Emitters::Support
     code = Branchout::Code.parse("make(:row)")
     pins = [Branchout::Input.new(args: [1], before: code), Branchout::Input.new(args: [1], before: Branchout::Code.parse("make(:other)"))].map do |input|
-      Branchout::Engine::Pin.new(input: input, value: 0, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: input, value: 0, error: nil, covers: [], thawed: false)
     end
     assert_equal %w[test_1_after_make_row_returns_0 test_1_after_make_other_returns_0], support.test_names(pins)
     varying = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: { id: "u1", a: 1, b: 2 }, error: nil, covers: [],
-                                         varying: %w[id])
+                                         thawed: false, varying: %w[id])
     assert_equal %w[a b], support.keys_for(varying, [])
     assert_equal %w[b], support.keys_for(varying, %w[b id])
     assert_equal %w[a b], support.keys_for(varying, %w[id])
@@ -1044,7 +1044,7 @@ class EmitterTest < Minitest::Test
   # only scalars, and an empty one keeps a word in a minitest name.
   def test_an_array_argument_is_named_by_its_parameter
     pins = [[[]], [[1, 2]], [[3]], [[{ "sku" => "A" }]]].map do |args|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: 0, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: 0, error: nil, covers: [], thawed: false)
     end
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Status", :of, "Status.of", "lib/status.rb", File.join(ROOT, "lib/status.rb"), [], [Struct.new(:name).new(:items)])
@@ -1054,7 +1054,7 @@ class EmitterTest < Minitest::Test
                   'returns 0 when items[0]["sku"] is "A"'].sort,
                  spec.scan(/^ *it ['"](.*)['"] do$/).flatten.sort
     keyword = [[1, 2], [3]].map do |tags|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [], kwargs: { "tags" => tags }), value: 0, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [], kwargs: { "tags" => tags }), value: 0, error: nil, covers: [], thawed: false)
     end
     result = Branchout::Engine::Result.new(pins: keyword, requires: [], load_paths: [], private_calls: [])
     assert_equal ["returns 0 when tags is [1, 2]", "returns 0 when tags is [3]"],
@@ -1062,14 +1062,14 @@ class EmitterTest < Minitest::Test
     names =Branchout::Emitters::Support.test_names(pins.first(3))
     assert_equal %w[test_empty_array_returns_0 test_1_2_returns_0 test_3_returns_0], names
     assert_equal "test_empty_hash_returns_0",
-                 Branchout::Emitters::Support.test_names([Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [{}]), value: 0, error: nil, covers: [])]).first
+                 Branchout::Emitters::Support.test_names([Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [{}]), value: 0, error: nil, covers: [], thawed: false)]).first
   end
 
   # A String-keyed Hash, as Rails params are, reads with its keys quoted,
   # and a literal of Symbol keys reads in the same style with its keys bare,
   # so a name says the one fact that tells a params lookup from a Symbol one.
   def test_string_keys_and_symbol_keys_read_apart_in_one_style
-    pin = ->(args, value) { Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: value, error: nil, covers: []) }
+    pin = ->(args, value) { Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: value, error: nil, covers: [], thawed: false) }
     symbols = [{ "ruby" => "[{sku: \"B\"}]" }, { "ruby" => "{x: 1}" }]
     strings = [[{ "sku" => "B" }], { "x" => 1 }]
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
@@ -1115,12 +1115,12 @@ class EmitterTest < Minitest::Test
     assert_equal 5, support.pinned_value(5, %w[total])
     assert_equal [1], support.pinned_value([1], %w[total])
     pins = [[1, value], [2, { total: 2, tax: 0, "id" => "r" }]].map do |arg, result|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: result, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: result, error: nil, covers: [], thawed: false)
     end
     assert_equal ["returns total: 6", "returns total: 2"], support.outcomes(pins).values
     assert_equal ["returns tax: 1", "returns tax: 0"], support.outcomes(pins, %w[tax]).values
     assert_equal %w[test_1_returns_tax_1 test_2_returns_tax_0], support.test_names(pins, %w[tax])
-    own = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1], pin_keys: %w[id]), value: value, error: nil, covers: [])
+    own = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1], pin_keys: %w[id]), value: value, error: nil, covers: [], thawed: false)
     assert_equal ["returns { \"id\" => \"r\" }"], support.outcomes([own], %w[tax]).values
     assert_equal %w[id], support.keys_for(own, %w[tax])
     assert_equal %w[tax], support.keys_for(pins.first, %w[tax])
@@ -1132,7 +1132,7 @@ class EmitterTest < Minitest::Test
     support = Branchout::Emitters::Support
     diff = ->(old, new) { "--- expected\n+++ actual\n@@ -1 +1 @@\n \"classification\" => \"candidate\",\n-\"status\" => \"#{old}\"\n+\"status\" => \"#{new}\"\n" }
     pins = [%w[fail pass], %w[pass fail], %w[error timeout]].map do |old, new|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [diff.(old, new), 1]), value: :ok, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [diff.(old, new), 1]), value: :ok, error: nil, covers: [], thawed: false)
     end
     assert_equal %w[test_fail_status_pass_returns_ok test_pass_status_fail_returns_ok test_error_status_timeout_returns_ok],
                  support.test_names(pins)
@@ -1142,7 +1142,7 @@ class EmitterTest < Minitest::Test
   # its words.
   def test_a_string_beside_a_number_keeps_its_start
     pins = [1, "1 a"].map do |value|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [{ "x" => { "v" => value } }]), value: :ok, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [{ "x" => { "v" => value } }]), value: :ok, error: nil, covers: [], thawed: false)
     end
     assert_equal %w[test_v_1_returns_ok test_v_1_a_returns_ok], Branchout::Emitters::Support.test_names(pins)
   end
@@ -1201,7 +1201,7 @@ class EmitterTest < Minitest::Test
   def test_a_private_constant_is_reached_through_const_get
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Box::Lid", :put, "Box::Lid.put", "lib/x.rb", File.join(ROOT, "lib/x.rb"), [], [Struct.new(:name).new(:x)])
-    pins = [Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: 1, error: nil, covers: [])]
+    pins = [Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: 1, error: nil, covers: [], thawed: false)]
     result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [], const_expression: "Box.const_get(:Lid)")
     spec = Branchout::Emitters.render("rspec", result, target, File.join(ROOT, "spec/x_spec.rb"))
     assert_includes spec, %(RSpec.describe "Box::Lid" do\n)
@@ -1215,7 +1215,7 @@ class EmitterTest < Minitest::Test
   def test_an_rspec_file_names_only_the_load_path_rspec_does_not_set
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Box", :put, "Box.put", "app/models/box.rb", File.join(ROOT, "app/models/box.rb"), [], [Struct.new(:name).new(:x)])
-    pins = [Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: 1, error: nil, covers: [])]
+    pins = [Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: 1, error: nil, covers: [], thawed: false)]
     result = Branchout::Engine::Result.new(pins: pins, requires: [File.join(ROOT, "spec/rails_helper.rb")], load_paths: [],
                                            private_calls: [], target_required: true)
     render = ->(format, file) { Branchout::Emitters.render(format, result, target, File.join(ROOT, file), require_by_name: true, from: ROOT) }
@@ -1230,7 +1230,7 @@ class EmitterTest < Minitest::Test
   def test_an_rspec_file_keeps_the_type_of_the_exploring_group
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Box", :put, "Box.put", "lib/x.rb", File.join(ROOT, "lib/x.rb"), [], [Struct.new(:name).new(:x)])
-    pins = [Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: 1, error: nil, covers: [])]
+    pins = [Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: 1, error: nil, covers: [], thawed: false)]
     result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [], spec_type: :model)
     assert_includes Branchout::Emitters.render("rspec", result, target, File.join(ROOT, "spec/x_spec.rb")),
                     "\nRSpec.describe Box, type: :model do\n"
@@ -1243,7 +1243,7 @@ class EmitterTest < Minitest::Test
                    .new(true, "Box", :put, "Box.put", "lib/x.rb", File.join(ROOT, "lib/x.rb"), [], [Struct.new(:name).new(:x)])
     error = Branchout::Runner::ExceptionInfo.new(class_name: "ArgumentError", message: "bad x: 1", stable_message: true,
                                                  exact_message: "bad\n  x: 1")
-    pins = [Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: nil, error: error, covers: [])]
+    pins = [Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: nil, error: error, covers: [], thawed: false)]
     result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
     assert_includes Branchout::Emitters.render("minitest", result, target, File.join(ROOT, "test/x_test.rb")),
                     %(    assert_equal "bad\\n  x: 1", error.message\n)
@@ -1311,7 +1311,7 @@ class EmitterTest < Minitest::Test
 
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Box", :put, "Box.put", "lib/x.rb", File.join(ROOT, "lib/x.rb"), [], [Struct.new(:name).new(:x)])
-    pins = [Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: nil, error: error, covers: [])]
+    pins = [Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: nil, error: error, covers: [], thawed: false)]
     result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
     literal = pattern.inspect
     assert_includes Branchout::Emitters.render("minitest", result, target, File.join(ROOT, "test/x_test.rb")),
@@ -1321,7 +1321,7 @@ class EmitterTest < Minitest::Test
   end
 
   def test_a_long_returned_string_is_cut_before_a_word_it_would_split
-    pin = ->(value) { Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: value, error: nil, covers: []) }
+    pin = ->(value) { Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: value, error: nil, covers: [], thawed: false) }
     assert_equal %(returns "a fairly long string that keeps...), Branchout::Emitters::Support.outcome_text(pin.("a fairly long string that keeps going and going"), [])
     assert_equal %(returns "ab #{"c" * 33}...), Branchout::Emitters::Support.outcome_text(pin.("ab #{"c" * 50}"), [])
     assert_equal %(returns "abcdefghijk...), Branchout::Emitters::Support.outcome_text(pin.("abcdefghijk #{"z" * 40}"), [])
@@ -1337,7 +1337,7 @@ class EmitterTest < Minitest::Test
             [[["/w/repo/lib/shop.rb"], "/w/repo/lib/shop/cart.rb"], ['require "shop"', 'require "shop/cart"']],
             [[["/w/repo/lib/shop.rb"], "/w/repo/lib/shop/cart.rb", true], ['require_relative "../lib/shop.rb"', "x"]],
             [[[], "/w/repo/lib/shop/cart.rb"], ['require "shop/cart"']]]
-    pins = rows.map { |args, value| Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: value, error: nil, covers: []) }
+    pins = rows.map { |args, value| Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: value, error: nil, covers: [], thawed: false) }
     result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
     texts = Branchout::Emitters.render("rspec", result, target, File.join(ROOT, "spec/x_spec.rb")).scan(/^ *(?:it|context) '(.*)' do$/).flatten
     assert_includes texts, 'returns ["require \"shop\"",... when target_path is "/w/repo/app/models/cart.rb"'
@@ -1351,7 +1351,7 @@ class EmitterTest < Minitest::Test
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Box", :put, "Box.put", "lib/x.rb", File.join(ROOT, "lib/x.rb"), [], [])
     pins = %w[first second].map do |word|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [], kwargs: { key => "#{word} #{"z" * 40}" }), value: "v" * 30, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [], kwargs: { key => "#{word} #{"z" * 40}" }), value: "v" * 30, error: nil, covers: [], thawed: false)
     end
     result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
     texts = Branchout::Emitters.render("rspec", result, target, File.join(ROOT, "spec/x_spec.rb")).scan(/^ *it '(.*)' do$/).flatten
@@ -1365,7 +1365,7 @@ class EmitterTest < Minitest::Test
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Box", :put, "Box.put", "lib/x.rb", File.join(ROOT, "lib/x.rb"), [], [Struct.new(:name).new(:x)])
     value = "raised in: lib/x.rb:3:in 'block in Box.put'\n"
-    pins = [Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: value, error: nil, covers: [])]
+    pins = [Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: value, error: nil, covers: [], thawed: false)]
     result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
     literal = %q(/\Araised in: lib\/x\.rb:3:in [`'][^`'\n]*'\n\z/)
     assert_includes Branchout::Emitters.render("minitest", result, target, File.join(ROOT, "test/x_test.rb")),
@@ -1489,7 +1489,7 @@ class EmitterTest < Minitest::Test
     refute support.literal?({ Object.new => 1 })
     refute support.literal?({ "a" => Object.new })
     assert_equal "Struct", support.class_literal(Struct.new(:a).new(1))
-    pin = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: []), value: 1, error: nil, covers: [])
+    pin = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: []), value: 1, error: nil, covers: [], thawed: false)
     assert_empty support.cover_comment(pin, "  ")
   end
 
@@ -1501,7 +1501,7 @@ class EmitterTest < Minitest::Test
     setup = [Branchout::Input::SetupCall.new("add", Branchout::Input.new(args: ["apple"], kwargs: { "qty" => 2 }))]
     input = Branchout::Input.new(args: [], receiver: Branchout::Input.new(args: ["EUR"]), setup: setup)
     error = Branchout::Runner::ExceptionInfo.new(class_name: "KeyError", message: "m", stable_message: false)
-    pins = [nil, error].map { |raised| Branchout::Engine::Pin.new(input: input, value: 7, error: raised, covers: []) }
+    pins = [nil, error].map { |raised| Branchout::Engine::Pin.new(input: input, value: 7, error: raised, covers: [], thawed: false) }
     arrange = "cart = Shop::Cart.new(\"EUR\")\n"
     pins.each do |pin|
       result = Branchout::Engine::Result.new(pins: [pin], requires: [], load_paths: [], private_calls: [])
@@ -1530,8 +1530,8 @@ class EmitterTest < Minitest::Test
   end
 
   def test_names_and_outcomes_of_keywords_nil_and_long_values
-    pin = ->(value) { Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: value, error: nil, covers: []) }
-    keywords = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1], kwargs: { "k" => 2 }), value: nil, error: nil, covers: [])
+    pin = ->(value) { Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: value, error: nil, covers: [], thawed: false) }
+    keywords = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1], kwargs: { "k" => 2 }), value: nil, error: nil, covers: [], thawed: false)
     assert_match(/\Atest_1_k_2_returns_nil\z/, Branchout::Emitters::Support.test_names([keywords]).first)
     outcome = ->(value) { Branchout::Emitters::Support.outcomes([pin.(value)]).values.first }
     assert_equal "returns #{("a" * 38).inspect}", outcome.("a" * 38)
@@ -1547,7 +1547,7 @@ class EmitterTest < Minitest::Test
   # name does, rather than only its size.
   def test_a_long_array_of_strings_says_its_start_in_both_formats
     pin = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: ["../lib/shop/cart"]),
-                                     value: ["require_relative \"../lib/shop/cart_items\""], error: nil, covers: [])
+                                     value: ["require_relative \"../lib/shop/cart_items\""], error: nil, covers: [], thawed: false)
     assert_equal 'returns ["require_relative \"../lib/shop/cart...', Branchout::Emitters::Support.outcomes([pin]).values.first
     assert_equal "test_lib_shop_cart_returns_array_require_relative", Branchout::Emitters::Support.test_names([pin]).first
   end
@@ -1557,12 +1557,12 @@ class EmitterTest < Minitest::Test
   def test_a_collection_in_an_argument_is_named_by_its_key_and_size
     pin = lambda do |groups|
       Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [{ "groups" => groups, "tags" => [], "env" => {}, "id" => 7 }]),
-                                 value: :ok, error: nil, covers: [])
+                                 value: :ok, error: nil, covers: [], thawed: false)
     end
     assert_equal %w[test_groups_3_tags_empty_env_empty_7_returns_ok test_groups_1_tags_empty_env_empty_7_returns_ok],
                  Branchout::Emitters::Support.test_names([pin.([[1], [2], [3]]), pin.([[1]])])
     assert_equal ["test_array_of_2_returns_ok"], Branchout::Emitters::Support.test_names([
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [[[1], [2]]]), value: :ok, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [[[1], [2]]]), value: :ok, error: nil, covers: [], thawed: false)
     ])
   end
 
@@ -1571,12 +1571,12 @@ class EmitterTest < Minitest::Test
   def test_a_key_at_two_depths_is_named_by_the_path_that_tells_them_apart
     pin = lambda do |id, item|
       Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [{ "id" => id, "items" => [{ "id" => item }] }]),
-                                 value: :ok, error: nil, covers: [])
+                                 value: :ok, error: nil, covers: [], thawed: false)
     end
     assert_equal %w[test_items_id_k02_returns_ok test_items_id_k03_returns_ok],
                  Branchout::Emitters::Support.test_names([pin.("k01", "k02"), pin.("k01", "k03")])
     value = ->(id, item) { { "id" => id, "items" => [{ "id" => item }] } }
-    outcome_pins = [[1, 1], [1, 2], [2, 1]].map { |a, b| Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [a, b]), value: value.(a, b), error: nil, covers: []) }
+    outcome_pins = [[1, 1], [1, 2], [2, 1]].map { |a, b| Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [a, b]), value: value.(a, b), error: nil, covers: [], thawed: false) }
     assert_equal ['returns "id" => 1, "items" => [{"id" => 1}]', 'returns "id" => 1, "items" => [{"id" => 2}]', 'returns "id" => 2, "items" => [{"id" => 1}]'],
                  Branchout::Emitters::Support.outcomes(outcome_pins, short: true).values
   end
@@ -1591,7 +1591,7 @@ class EmitterTest < Minitest::Test
     call = ->(name, *args) { Branchout::Input::SetupCall.new(name, Branchout::Input.new(args: args)) }
     pin = lambda do |args, value, new: nil, setup: [], error: nil|
       input = Branchout::Input.new(args: args, receiver: new && Branchout::Input.new(args: new), setup: setup)
-      Branchout::Engine::Pin.new(input: input, value: value, error: error, covers: [])
+      Branchout::Engine::Pin.new(input: input, value: value, error: error, covers: [], thawed: false)
     end
     error = Branchout::Runner::ExceptionInfo.new(class_name: "ArgumentError", message: "m", stable_message: true)
     pins = [
@@ -1725,7 +1725,7 @@ class EmitterTest < Minitest::Test
             .new(true, "Model", :value, "Model.value", "lib/x.rb", File.join(ROOT, "lib/x.rb"), [], params.map { |name| Struct.new(:name).new(name) })
     end
     render = lambda do |target, args_list|
-      pins = args_list.map { |args| Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: 1, error: nil, covers: []) }
+      pins = args_list.map { |args| Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: 1, error: nil, covers: [], thawed: false) }
       result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
       Branchout::Emitters.render("rspec", result, target, File.join(ROOT, "spec/x_spec.rb")).scan(/^ *(?:it|context) (.*) do$/).flatten
     end
@@ -1747,7 +1747,7 @@ class EmitterTest < Minitest::Test
                    .new(true, "Model", :value, "Model.value", "lib/x.rb", File.join(ROOT, "lib/x.rb"), [], [Struct.new(:name).new(:node)])
     modulo = ->(a, b) { { "opcode" => "imod", "args" => [{ "kind" => "int", "value" => a }, { "kind" => a.negative? ? "nat" : "int", "value" => b }] } }
     pins = [[7, 0], [-7, 3], [7, 3]].map do |a, b|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [modulo.(a, b)]), value: 1, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [modulo.(a, b)]), value: 1, error: nil, covers: [], thawed: false)
     end
     result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
     texts = Branchout::Emitters.render("rspec", result, target, File.join(ROOT, "spec/x_spec.rb")).scan(/^ *((?:it|context) .*) do$/).flatten
@@ -1759,7 +1759,7 @@ class EmitterTest < Minitest::Test
   def test_rspec_texts_need_no_escapes
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Box", :put, "Box.put", "lib/x.rb", File.join(ROOT, "lib/x.rb"), [], [Struct.new(:name).new(:x)])
-    pins = ["it's", "(it's)", "a\\b", "tab\t", 'say "hi"'].map { |arg| Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: 1, error: nil, covers: []) }
+    pins = ["it's", "(it's)", "a\\b", "tab\t", 'say "hi"'].map { |arg| Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: 1, error: nil, covers: [], thawed: false) }
     result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
     texts = Branchout::Emitters.render("rspec", result, target, File.join(ROOT, "spec/x_spec.rb")).scan(/^ *it (.*) do$/).flatten
     assert_equal [%q(%q(returns 1 when x is "it's")), %q("returns 1 when x is \"(it's)\""),
@@ -1774,7 +1774,7 @@ class EmitterTest < Minitest::Test
   def test_rspec_texts_are_cut_at_their_limits
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Box", :put, "Box.put", "lib/x.rb", File.join(ROOT, "lib/x.rb"), [], [Struct.new(:name).new(:x)])
-    pin = ->(arg, value = 1) { Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: value, error: nil, covers: []) }
+    pin = ->(arg, value = 1) { Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: value, error: nil, covers: [], thawed: false) }
     texts = lambda do |pins|
       result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
       Branchout::Emitters.render("rspec", result, target, File.join(ROOT, "spec/x_spec.rb")).scan(/^ *it (.*) do$/).flatten
@@ -1799,7 +1799,7 @@ class EmitterTest < Minitest::Test
       Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
             .new(singleton, "Box", :put, "Box#put", "lib/x.rb", File.join(ROOT, "lib/x.rb"), [], [Struct.new(:name).new(:x)])
     end
-    pin = ->(input, value = 1) { Branchout::Engine::Pin.new(input: input, value: value, error: nil, covers: []) }
+    pin = ->(input, value = 1) { Branchout::Engine::Pin.new(input: input, value: value, error: nil, covers: [], thawed: false) }
     texts = lambda do |target, pins|
       result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
       Branchout::Emitters.render("rspec", result, target, File.join(ROOT, "spec/x_spec.rb")).scan(/^ *((?:it|context) .*) do$/).flatten
@@ -1834,7 +1834,7 @@ class EmitterTest < Minitest::Test
         "tests" => [{ "id" => "t1", "classification" => "candidate", "head" => { "last_run" => { "result" => { "status" => status } } } }] }
     end
     pins = [{ "methods" => [], "tests" => [] }, doc.("failed"), doc.("timed out after 30 seconds")].map do |arg|
-      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: 1, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [arg]), value: 1, error: nil, covers: [], thawed: false)
     end
     result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
     texts = Branchout::Emitters.render("rspec", result, target, File.join(ROOT, "spec/x_spec.rb")).scan(/^ *((?:it|context) .*) do$/).flatten
@@ -1855,7 +1855,7 @@ class EmitterTest < Minitest::Test
     # A short path that is the whole path is the lookup itself.
     pins = [1, 2].map do |id|
       Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [{ "id" => "a fairly long identifier #{id}", "status" => "failed" }]),
-                                 value: "a returned text that runs on for a while", error: nil, covers: [])
+                                 value: "a returned text that runs on for a while", error: nil, covers: [], thawed: false)
     end
     result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
     texts = Branchout::Emitters.render("rspec", result, target, File.join(ROOT, "spec/x_spec.rb")).scan(/^ *((?:it|context) .*) do$/).flatten
@@ -1869,7 +1869,7 @@ class EmitterTest < Minitest::Test
             .new(singleton, const, method, "#{const}##{method}", "lib/x.rb", File.join(ROOT, "lib/x.rb"),
                  [], [Struct.new(:name).new(:x)])
     end
-    pin = ->(input, value = 1, arms = []) { Branchout::Engine::Pin.new(input: input, value: value, error: nil, covers: arms) }
+    pin = ->(input, value = 1, arms = []) { Branchout::Engine::Pin.new(input: input, value: value, error: nil, covers: arms, thawed: false) }
     render = lambda do |target, pins, pin_keys: []|
       result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
       Branchout::Emitters.render("rspec", result, target, File.join(ROOT, "spec/x_spec.rb"), pin_keys: pin_keys)
@@ -1932,7 +1932,7 @@ class EmitterTest < Minitest::Test
   def test_an_empty_run_emits_a_skip_and_requires_load_first
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(true, "Foo", :bar, "Foo.bar", "lib/foo.rb", File.join(ROOT, "lib/foo.rb"), [], [])
-    result = Branchout::Engine::Result.new(pins: [], requires: [File.join(ROOT, "lib/all.rb")])
+    result = Branchout::Engine::Result.new(pins: [], requires: [File.join(ROOT, "lib/all.rb")], load_paths: [])
     destination = File.join(ROOT, "test/foo_test.rb")
     minitest = Branchout::Emitters.render("minitest", result, target, destination)
     assert_includes minitest, "require_relative \"../lib/all.rb\"\nrequire_relative \"../lib/foo.rb\"\n"
@@ -1952,7 +1952,7 @@ end
 
 class NameFactsTest < Minitest::Test
   def pin(value, args = [1])
-    Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: value, error: nil, covers: [])
+    Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: value, error: nil, covers: [], thawed: false)
   end
 
   def support = Branchout::Emitters::Support
@@ -2032,7 +2032,7 @@ class BlockInputTest < Minitest::Test
                    .new(true, "Box", :put, "Box.put", "lib/x.rb", File.join(EmitterTest::ROOT, "lib/x.rb"), [], [Struct.new(:name).new(:x)])
     pins = ["{ |n| n > 2 }", "{ |n| n > 9 }"].each_with_index.map do |block, index|
       input = Branchout::Input.new(args: [1], block: Branchout::Code.block(block))
-      Branchout::Engine::Pin.new(input: input, value: index, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: input, value: index, error: nil, covers: [], thawed: false)
     end
     result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
     source = Branchout::Emitters.render("rspec", result, target, File.join(EmitterTest::ROOT, "spec/x_spec.rb"))
@@ -2051,7 +2051,7 @@ class RenderTest < Minitest::Test
   # outcome alone. An Array of objects with no literal is described by
   # its size in both formats.
   def test_an_array_of_objects_from_no_arguments
-    pin = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: []), value: [Object.new, Object.new], error: nil, covers: [])
+    pin = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: []), value: [Object.new, Object.new], error: nil, covers: [], thawed: false)
     result = Branchout::Engine::Result.new(pins: [pin], requires: [], load_paths: [], private_calls: [])
     assert_includes Branchout::Emitters.render("minitest", result, box_all, File.join(EmitterTest::ROOT, "test/x_test.rb")),
                     "  def test_returns_array_of_2\n    value = Box.all\n    assert_kind_of Object, value[0]\n    assert_kind_of Object, value[1]\n" \
@@ -2062,7 +2062,7 @@ class RenderTest < Minitest::Test
 
   # A Hash in an Array is matched key by key, an object in it by its class.
   def test_a_hash_with_an_object_in_an_array_is_matched_by_shape
-    pin = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: []), value: [{ id: 1, box: Object.new }], error: nil, covers: [])
+    pin = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: []), value: [{ id: 1, box: Object.new }], error: nil, covers: [], thawed: false)
     result = Branchout::Engine::Result.new(pins: [pin], requires: [], load_paths: [], private_calls: [])
     assert_includes Branchout::Emitters.render("rspec", result, box_all, File.join(EmitterTest::ROOT, "spec/x_spec.rb")),
                     "expect(all).to match([{ id: 1, box: a_kind_of(Object) }])\n"
@@ -2074,7 +2074,7 @@ class RenderTest < Minitest::Test
     target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                    .new(false, "Loan", :approve, "Loan#approve", "app/models/loan.rb", File.join(EmitterTest::ROOT, "app/models/loan.rb"), [], [])
     input = Branchout::Input.new(args: [], receiver: Branchout::Code.parse("create(:loan)"))
-    result = Branchout::Engine::Result.new(pins: [Branchout::Engine::Pin.new(input: input, value: :ok, error: nil, covers: [])],
+    result = Branchout::Engine::Result.new(pins: [Branchout::Engine::Pin.new(input: input, value: :ok, error: nil, covers: [], thawed: false)],
                                            requires: [], load_paths: [], private_calls: [])
     minitest = Branchout::Emitters.render("minitest", result, target, File.join(EmitterTest::ROOT, "test/x_test.rb"))
     assert_includes minitest, "    loan = create(:loan)\n    assert_equal :ok, loan.approve\n"
@@ -2088,7 +2088,7 @@ class NameEdgeTest < Minitest::Test
 
   def pin(value, args: [1], block: nil)
     input = Branchout::Input.new(args: args, block: block && Branchout::Code.block(block))
-    Branchout::Engine::Pin.new(input: input, value: value, error: nil, covers: [])
+    Branchout::Engine::Pin.new(input: input, value: value, error: nil, covers: [], thawed: false)
   end
 
   def test_unnamed_requires_are_the_files_no_directory_holds
@@ -2137,12 +2137,12 @@ class NameEdgeTest < Minitest::Test
   def test_siblings_that_differ_in_a_built_receiver_are_named_by_it
     pins = ["create(:loan)", "create(:loan, :approved)"].map do |source|
       input = Branchout::Input.new(args: [1], receiver: Branchout::Code.parse(source))
-      Branchout::Engine::Pin.new(input: input, value: :ok, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: input, value: :ok, error: nil, covers: [], thawed: false)
     end
     assert_equal %w[test_1_receiver_create_loan_returns_ok test_1_receiver_create_loan_approved_returns_ok], support.test_names(pins)
     long = [100, 200].map do |limit|
       input = Branchout::Input.new(args: [1], receiver: Branchout::Code.parse("build(:loan, amount: 500, borrower: create(:borrower, limit: #{limit}))"))
-      Branchout::Engine::Pin.new(input: input, value: :ok, error: nil, covers: [])
+      Branchout::Engine::Pin.new(input: input, value: :ok, error: nil, covers: [], thawed: false)
     end
     assert_equal %w[test_limit_100_returns_ok test_limit_200_returns_ok], support.test_names(long)
   end
@@ -2189,7 +2189,7 @@ class NameEdgeTest < Minitest::Test
                                    receiver: Branchout::Input.new(args: [], kwargs: { "k" => "#{file}" }),
                                    setup: [Branchout::Input::SetupCall.new("s", Branchout::Input.new(args: [dir]))])
       assert_equal [file, file, file, File.join(dir, "none.csv"), file, dir], Branchout::Emitters::Support.machine_paths(input)
-      pin = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [file]), value: 1, error: nil, covers: [])
+      pin = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [file]), value: 1, error: nil, covers: [], thawed: false)
       result = Branchout::Engine::Result.new(pins: [pin, pin], requires: [], load_paths: [], private_calls: [])
       target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
                      .new(true, "Box", :put, "Box.put", "lib/x.rb", File.join(dir, "lib/x.rb"), [], [Struct.new(:name).new(:x)])
@@ -2209,7 +2209,7 @@ class ProjectValueTest < Minitest::Test
   end
 
   def pin(value, error = nil)
-    Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: value, error: error, covers: [])
+    Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: value, error: error, covers: [], thawed: false)
   end
 
   def result(*pins) = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
@@ -2253,7 +2253,7 @@ class ProjectValueTest < Minitest::Test
 
   def after_pin(read)
     input = Branchout::Input.new(args: [1], after: Branchout::Code.parse("Box.last"))
-    Branchout::Engine::Pin.new(input: input, value: 2, covers: [], observed: Branchout::Runner::Observation.new(value: read))
+    Branchout::Engine::Pin.new(input: input, value: 2, covers: [], thawed: false, observed: Branchout::Runner::Observation.new(value: read))
   end
 
   # What an after read is pinned as a returned value is: a path under the

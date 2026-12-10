@@ -101,7 +101,7 @@ class PropertyTest < Minitest::Test
     Hegel.test do |tc|
       pins = tc.draw(arrays(booleans, min_size: 1, max_size: 6)).map do |raises|
         error = raises ? Branchout::Runner::ExceptionInfo.new(class_name: "Foo::BarError") : nil
-        Branchout::Engine::Pin.new(input: draw_input(tc), value: tc.draw(json_values), error: error, covers: [])
+        Branchout::Engine::Pin.new(input: draw_input(tc), value: tc.draw(json_values), error: error, covers: [], thawed: false)
       end
       pins = pins.uniq { |pin| pin.input.canonical }
       names = Branchout::Emitters::Support.test_names(pins)
@@ -124,7 +124,7 @@ class PropertyTest < Minitest::Test
       statuses = tc.draw(arrays(sampled_from(%w[fail pass timeout error skip]), min_size: 2, max_size: 5, unique: true))
       pins = statuses.map do |status|
         doc = { "tests" => [{ "id" => "t1", "head" => { "status" => status } }] }
-        Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [doc]), value: 1, error: nil, covers: [])
+        Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [doc]), value: 1, error: nil, covers: [], thawed: false)
       end
       names = Branchout::Emitters::Support.test_names(pins)
       assert_equal statuses.map { |status| "test_status_#{status}_returns_1" }, names
@@ -144,7 +144,7 @@ class PropertyTest < Minitest::Test
     Hegel.test do |tc|
       args = tc.draw(arrays(one_of(word, sampled_from([[], {}])), min_size: 1, max_size: 6))
       error = tc.draw(booleans) ? Branchout::Runner::ExceptionInfo.new(class_name: "Foo::BarError") : nil
-      pin = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: tc.draw(value), error: error, covers: [])
+      pin = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: tc.draw(value), error: error, covers: [], thawed: false)
       name = Branchout::Emitters::Support.test_names([pin]).first
       words = name.split(/_+/)
       words.each { |part| assert(vocabulary.include?(part) || shapes.include?(part) || part.match?(/\A(neg)?\d+\z/), name) }
@@ -160,7 +160,7 @@ class PropertyTest < Minitest::Test
     keys = sampled_from(%w[due line_items discount_cents a_b_c qty])
     Hegel.test do |tc|
       value = tc.draw(hashes(keys, integers(min_value: 0, max_value: 9), min_size: 1, max_size: 5))
-      pin = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: value, error: nil, covers: [])
+      pin = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [1]), value: value, error: nil, covers: [], thawed: false)
       name = Branchout::Emitters::Support.test_names([pin]).first
       named = name.delete_prefix("test_1_returns_hash_").split("_and_")
       refute_empty named, name
@@ -175,7 +175,7 @@ class PropertyTest < Minitest::Test
     Hegel.test do |tc|
       values = tc.draw(arrays(hashes(keys, integers(min_value: 0, max_value: 3), min_size: 1, max_size: 4), min_size: 1, max_size: 5))
       pins = values.each_with_index.map do |value, index|
-        Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [index]), value: value, error: nil, covers: [])
+        Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [index]), value: value, error: nil, covers: [], thawed: false)
       end
       names = Branchout::Emitters::Support.test_names(pins)
       outcomes = Branchout::Emitters::Support.outcomes(pins).values
@@ -206,10 +206,10 @@ class PropertyTest < Minitest::Test
         error = raises ? Branchout::Runner::ExceptionInfo.new(class_name: "Foo::BarError") : nil
         input = draw_input(tc, receiver: !singleton)
         input = Branchout::Input.new(args: [tc.draw(json_values)], receiver: input.receiver, setup: input.setup, block: input.block) if one_argument
-        Branchout::Engine::Pin.new(input: input, value: tc.draw(json_values), error: error, covers: [])
+        Branchout::Engine::Pin.new(input: input, value: tc.draw(json_values), error: error, covers: [], thawed: false)
       end
       pins = pins.uniq { |pin| pin.input.canonical }
-      result = Branchout::Engine::Result.new(pins: pins, requires: [], private_calls: [])
+      result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
       source = Branchout::Emitters.render("rspec", result, target, File.join(ROOT, "spec/bar_spec.rb"))
       parsed = Prism.parse(source)
       assert parsed.success?, source
@@ -249,10 +249,10 @@ class PropertyTest < Minitest::Test
         path.reverse.reduce(leaf) { |inner, key| tc.draw(booleans) ? { key => inner } : [{ key => inner }] }
       end
       pins = tc.draw(arrays(just(nil), min_size: 1, max_size: 4)).map do
-        Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [chain.()]), value: { "doc" => chain.() }, error: nil, covers: [])
+        Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [chain.()]), value: { "doc" => chain.() }, error: nil, covers: [], thawed: false)
       end
       pins = pins.uniq { |pin| pin.input.canonical }
-      result = Branchout::Engine::Result.new(pins: pins, requires: [], private_calls: [])
+      result = Branchout::Engine::Result.new(pins: pins, requires: [], load_paths: [], private_calls: [])
       source = Branchout::Emitters.render("rspec", result, target, File.join(ROOT, "spec/x_spec.rb"))
       assert Prism.parse(source).success?, source
       texts = source.scan(/^ *(?:it|context) (.*) do$/).flatten.map { |literal| Prism.parse(literal).value.statements.body.first.unescaped }
@@ -308,7 +308,7 @@ class PropertyTest < Minitest::Test
                              min_size: 1, max_size: 3))
       symbolized = ->(item) { item.is_a?(Hash) ? item.to_h { |k, v| [k.to_sym, symbolized.(v)] } : item.is_a?(Array) ? item.map(&symbolized) : item }
       code = { "ruby" => Branchout::Emitters::Support.ruby_literal(symbolized.(value)) }
-      pins = [[value], [code]].map { |args| Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: 1, error: nil, covers: []) }
+      pins = [[value], [code]].map { |args| Branchout::Engine::Pin.new(input: Branchout::Input.new(args: args), value: 1, error: nil, covers: [], thawed: false) }
       names = Branchout::Emitters::Support.test_names(pins)
       assert_equal names.uniq, names
       assert(names.all? { |name| name.match?(/\Atest_[a-z0-9_]+\z/) && !name.include?("__") && name.length <= 104 }, names.inspect)

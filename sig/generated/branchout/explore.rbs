@@ -31,9 +31,10 @@ module Branchout
     # Returns the names of the lets the block read, the names among them
     # that the test had not made before, and the block's result.
     # RSpec keeps a let's value in @__memoized, minitest/spec in @_memoized.
-    # Each holds a Hash of let name => value.
-    # : [T] () { () -> T } -> [Array[Symbol], Array[Symbol], T]
-    def lets_read_by: [T] () { () -> T } -> [ Array[Symbol], Array[Symbol], T ]
+    # Each holds a Hash of let name => value. RSpec keys it by the name as
+    # given, a Symbol; minitest/spec by the name as a String.
+    # : [T] () { () -> T } -> [Array[Symbol | String], Array[Symbol | String], T]
+    def lets_read_by: [T] () { () -> T } -> [ Array[Symbol | String], Array[Symbol | String], T ]
 
     private
 

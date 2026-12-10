@@ -22,17 +22,18 @@ module Branchout
     # Returns the names of the lets the block read, the names among them
     # that the test had not made before, and the block's result.
     # RSpec keeps a let's value in @__memoized, minitest/spec in @_memoized.
-    # Each holds a Hash of let name => value.
-    #: [T] () { () -> T } -> [Array[Symbol], Array[Symbol], T]
+    # Each holds a Hash of let name => value. RSpec keys it by the name as
+    # given, a Symbol; minitest/spec by the name as a String.
+    #: [T] () { () -> T } -> [Array[Symbol | String], Array[Symbol | String], T]
     def lets_read_by
       holder, name = let_values
       return [[], [], yield] unless holder && name
 
-      kept = holder.instance_variable_get(name) #: Hash[Symbol, top]?
-      forgotten = {} #: Hash[Symbol, top]
+      kept = holder.instance_variable_get(name) #: Hash[Symbol | String, top]?
+      forgotten = {} #: Hash[Symbol | String, top]
       holder.instance_variable_set(name, forgotten)
       result = yield
-      lets = holder.instance_variable_get(name) #: Hash[Symbol, top]
+      lets = holder.instance_variable_get(name) #: Hash[Symbol | String, top]
       read = lets.keys
       # A return, which steep checks against the tuple the signature gives.
       return [read, read.reject { |let| kept&.key?(let) }, result]

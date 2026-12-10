@@ -7,6 +7,20 @@ require_relative "emitters/rspec"
 
 module Branchout
   module Emitters
+    # @rbs!
+    #   # What an emitter reads of a Target: its names and its parameters,
+    #   # never its parse. A test can then render from a Struct of these.
+    #   interface _Target
+    #     def singleton: () -> bool
+    #     def const_name: () -> String
+    #     def method_name: () -> Symbol
+    #     def entry: () -> String
+    #     def display_path: () -> String
+    #     def path: () -> String
+    #     def parameters: () -> Array[Target::Parameter]
+    #     def positional: () -> Array[Target::Parameter]
+    #   end
+
     FORMATS = %w[minitest rspec].freeze #: Array[String]
 
     module_function
@@ -29,7 +43,7 @@ module Branchout
     # project, and for each path of this machine that the test passes
     # as it is (Support.machine_paths), or pins in a returned value or an
     # error message, for the caller to print.
-    #: (String, Engine::Result, Target, String, ?require_by_name: bool, ?pin_keys: Array[String]) -> Array[String]
+    #: (String, Engine::Result, _Target, String, ?require_by_name: bool, ?pin_keys: Array[String]) -> Array[String]
     def write(format, result, target, destination, require_by_name: false, pin_keys: [])
       pins = project_pins(result.pins, destination)
       Support.write_file(destination, render(format, result, target, destination, require_by_name: require_by_name, pin_keys: pin_keys))
@@ -67,7 +81,7 @@ module Branchout
     # +from+ is the directory the test's runner starts in.
     # A file with no pin says whether no input ran or each one differed
     # between two runs.
-    #: (String, Engine::Result, Target, String, ?require_by_name: bool, ?pin_keys: Array[String], ?from: String) -> String
+    #: (String, Engine::Result, _Target, String, ?require_by_name: bool, ?pin_keys: Array[String], ?from: String) -> String
     def render(format, result, target, destination, require_by_name: false, pin_keys: [], from: Dir.pwd)
       pins = project_pins(result.pins, destination)
       emitter_for(format).render(result.dup.tap { |copy| copy.pins = pins }, target, destination,

@@ -38,7 +38,7 @@ module Branchout
       EMPTY_HASH = Hash.new.freeze #: Hash[untyped, untyped]
       EMPTY_ARRAY = Array.new.freeze #: Array[untyped]
 
-      #: (Target, String, String) -> Array[String]
+      #: (_Target, String, String) -> Array[String]
       def header(target, kind, destination)
         [
           "# frozen_string_literal: true",
@@ -53,7 +53,7 @@ module Branchout
       # directory. Otherwise it is relative to the root of its project (the
       # nearest directory with a Gemfile, a gemspec, or .git), so a committed
       # file does not carry one machine's path.
-      #: (Target, String) -> String
+      #: (_Target, String) -> String
       def header_path(target, destination)
         absolute = File.expand_path(target.path)
         return target.display_path unless target.display_path == absolute
@@ -290,7 +290,7 @@ module Branchout
       # setup calls the receiver is built inline and there is no statement.
       # A name in +private_calls+ (the entry, or new) is called through send,
       # as explore called it. +const+ is the class as the test writes it.
-      #: (Target, Input, ?private_calls: Array[Symbol], ?const: String, ?thawed: bool) -> [Array[String], String]
+      #: (_Target, Input, ?private_calls: Array[Symbol], ?const: String, ?thawed: bool) -> [Array[String], String]
       def arrange(target, input, private_calls: [], const: target.const_name, thawed: false)
         receiver = if target.singleton
           const
@@ -341,14 +341,14 @@ module Branchout
       # The name a receiver built by the input's Ruby takes in every format,
       # which RSpec's own method names cannot take, so that the input's
       # arguments can name it while explore runs and in the emitted test.
-      #: (Target) -> String
+      #: (_Target) -> String
       def built_receiver_name(target)
         name = receiver_name(target)
         Emitters::RSpec::TAKEN_NAMES.include?(name) ? "object" : name
       end
 
       # The class name in snake case, as a reader would name the object.
-      #: (Target) -> String
+      #: (_Target) -> String
       def receiver_name(target)
         name = target.const_name.split("::").last
                      .gsub(/([A-Z]+)([A-Z][a-z])/, '\1_\2')
@@ -480,7 +480,7 @@ module Branchout
         text.inspect
       end
 
-      #: (Target) -> String
+      #: (_Target) -> String
       def class_name_for(target)
         const_part = target.const_name.gsub("::", "")
         method_part = target.method_name.to_s.sub(/[?!=]\z/, "?" => "_predicate", "!" => "_bang", "=" => "_writer")

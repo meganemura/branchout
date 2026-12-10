@@ -389,7 +389,8 @@ class EmitterTest < Minitest::Test
     support = Branchout::Emitters::Support
     assert_equal '{ "b" => true, c: +"x", "a" => [nil, false], d?: 1, "e f": 2, "+": 3 }',
                  support.ruby_literal({ "b" => true, c: "x", "a" => [nil, false], d?: 1, "e f": 2, "+": 3 }, thawed: true)
-    target = Struct.new(:singleton, :const_name, :method_name, :entry).new(true, "Foo::Bar", :baz?, "Foo::Bar.baz?")
+    target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
+                   .new(true, "Foo::Bar", :baz?, "Foo::Bar.baz?", "lib/bar.rb", File.join(ROOT, "lib/bar.rb"), [], [])
     input = Branchout::Input.new(args: [1], kwargs: { "z" => 1, "a b" => "s" })
     assert_equal [[], 'Foo::Bar.baz?(1, z: 1, "a b": "s")'], support.arrange(target, input)
     assert_equal [[], 'Foo::Bar.baz?(1, z: 1, "a b": +"s")'], support.arrange(target, input, thawed: true)
@@ -1399,8 +1400,8 @@ class EmitterTest < Minitest::Test
 
   def test_an_emitted_file_creates_its_directory
     Dir.mktmpdir do |dir|
-      target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path)
-                     .new(true, "Foo", :bar, "Foo.bar", "lib/foo.rb", File.join(dir, "lib/foo.rb"))
+      target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
+                     .new(true, "Foo", :bar, "Foo.bar", "lib/foo.rb", File.join(dir, "lib/foo.rb"), [], [])
       destination = File.join(dir, "new/dir/foo_test.rb")
       Branchout::Emitters.write("minitest", Branchout::Engine::Result.new(pins: [], requires: [], load_paths: []), target, destination)
       assert_includes File.read(destination), "def test_no_inputs_discovered"
@@ -1495,8 +1496,8 @@ class EmitterTest < Minitest::Test
   # A receiver built in statements appears in both formats, before the
   # entry call, for a returned value and for a raised error.
   def test_setup_statements_come_before_the_entry_in_both_formats
-    target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path)
-                   .new(false, "Shop::Cart", :total, "Shop::Cart#total", "lib/cart.rb", File.join(ROOT, "lib/cart.rb"))
+    target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
+                   .new(false, "Shop::Cart", :total, "Shop::Cart#total", "lib/cart.rb", File.join(ROOT, "lib/cart.rb"), [], [])
     setup = [Branchout::Input::SetupCall.new("add", Branchout::Input.new(args: ["apple"], kwargs: { "qty" => 2 }))]
     input = Branchout::Input.new(args: [], receiver: Branchout::Input.new(args: ["EUR"]), setup: setup)
     error = Branchout::Runner::ExceptionInfo.new(class_name: "KeyError", message: "m", stable_message: false)
@@ -1929,8 +1930,8 @@ class EmitterTest < Minitest::Test
   end
 
   def test_an_empty_run_emits_a_skip_and_requires_load_first
-    target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path)
-                   .new(true, "Foo", :bar, "Foo.bar", "lib/foo.rb", File.join(ROOT, "lib/foo.rb"))
+    target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
+                   .new(true, "Foo", :bar, "Foo.bar", "lib/foo.rb", File.join(ROOT, "lib/foo.rb"), [], [])
     result = Branchout::Engine::Result.new(pins: [], requires: [File.join(ROOT, "lib/all.rb")])
     destination = File.join(ROOT, "test/foo_test.rb")
     minitest = Branchout::Emitters.render("minitest", result, target, destination)

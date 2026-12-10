@@ -345,7 +345,8 @@ class PropertyTest < Minitest::Test
   def test_an_emitted_class_name_is_a_constant
     Hegel.test do |tc|
       method_name = tc.draw(from_regex("[a-z_][a-z0-9_]{0,12}[?!=]?", fullmatch: true))
-      target = Struct.new(:const_name, :method_name).new("Foo::Bar", method_name.to_sym)
+      target = Struct.new(:singleton, :const_name, :method_name, :entry, :display_path, :path, :parameters, :positional)
+                     .new(true, "Foo::Bar", method_name.to_sym, "Foo::Bar.#{method_name}", "lib/bar.rb", File.join(ROOT, "lib/bar.rb"), [], [])
       assert_match(/\AFooBar[A-Za-z0-9]*CharacterizationTest\z/, Branchout::Emitters::Support.class_name_for(target))
     end
   end

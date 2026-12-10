@@ -7,7 +7,7 @@ module Branchout
       module_function
 
       # @rbs result: Engine::Result
-      # @rbs target: Target
+      # @rbs target: _Target
       # @rbs destination: String
       # @rbs require_by_name: bool
       # @rbs pin_keys: Array[String]
@@ -37,7 +37,7 @@ module Branchout
         "#{lines.join("\n")}\n"
       end
 
-      #: (Target, Engine::Pin, String, Array[Symbol], Array[String], ?String) -> Array[String]
+      #: (_Target, Engine::Pin, String, Array[Symbol], Array[String], ?String) -> Array[String]
       def example_lines(target, pin, name, private_calls, pin_keys, const = target.const_name)
         lines = ["  def #{name}"]
         lines.concat(Support.cover_comment(pin, "    "))

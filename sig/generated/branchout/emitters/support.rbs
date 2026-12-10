@@ -30,15 +30,15 @@ module Branchout
 
       EMPTY_ARRAY: Array[untyped]
 
-      # : (Target, String, String) -> Array[String]
-      def self?.header: (Target, String, String) -> Array[String]
+      # : (_Target, String, String) -> Array[String]
+      def self?.header: (_Target, String, String) -> Array[String]
 
       # The target as the report names it when it is under the working
       # directory. Otherwise it is relative to the root of its project (the
       # nearest directory with a Gemfile, a gemspec, or .git), so a committed
       # file does not carry one machine's path.
-      # : (Target, String) -> String
-      def self?.header_path: (Target, String) -> String
+      # : (_Target, String) -> String
+      def self?.header_path: (_Target, String) -> String
 
       # : (String) -> String?
       def self?.project_root: (String) -> String?
@@ -135,8 +135,8 @@ module Branchout
       # setup calls the receiver is built inline and there is no statement.
       # A name in +private_calls+ (the entry, or new) is called through send,
       # as explore called it. +const+ is the class as the test writes it.
-      # : (Target, Input, ?private_calls: Array[Symbol], ?const: String, ?thawed: bool) -> [Array[String], String]
-      def self?.arrange: (Target, Input, ?private_calls: Array[Symbol], ?const: String, ?thawed: bool) -> [ Array[String], String ]
+      # : (_Target, Input, ?private_calls: Array[Symbol], ?const: String, ?thawed: bool) -> [Array[String], String]
+      def self?.arrange: (_Target, Input, ?private_calls: Array[Symbol], ?const: String, ?thawed: bool) -> [ Array[String], String ]
 
       # How the receiver of an instance method's input is built: the Code
       # the input gives, or new with the input's arguments for it.
@@ -152,12 +152,12 @@ module Branchout
       # The name a receiver built by the input's Ruby takes in every format,
       # which RSpec's own method names cannot take, so that the input's
       # arguments can name it while explore runs and in the emitted test.
-      # : (Target) -> String
-      def self?.built_receiver_name: (Target) -> String
+      # : (_Target) -> String
+      def self?.built_receiver_name: (_Target) -> String
 
       # The class name in snake case, as a reader would name the object.
-      # : (Target) -> String
-      def self?.receiver_name: (Target) -> String
+      # : (_Target) -> String
+      def self?.receiver_name: (_Target) -> String
 
       RESERVED_NAMES: Array[String]
 
@@ -207,8 +207,8 @@ module Branchout
       # : (untyped) -> String
       def self?.keyword_literal: (untyped) -> String
 
-      # : (Target) -> String
-      def self?.class_name_for: (Target) -> String
+      # : (_Target) -> String
+      def self?.class_name_for: (_Target) -> String
 
       # Minitest method names: the input's values, then what the test pins.
       # Siblings, inputs whose names would be the same, are named by the

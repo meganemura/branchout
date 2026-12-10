@@ -49,7 +49,7 @@ module Branchout
       module_function
 
       # @rbs result: Engine::Result
-      # @rbs target: Target
+      # @rbs target: _Target
       # @rbs destination: String
       # @rbs require_by_name: bool
       # @rbs pin_keys: Array[String]
@@ -570,8 +570,6 @@ module Branchout
         end
 
         def parameter_names
-          return [] unless @target.respond_to?(:positional) && @target.parameters
-
           # A destructured parameter has no name, so its leaves start at
           # "argument 1" as an argument past the parameters does.
           @target.positional.map { |param| param.name&.to_s }

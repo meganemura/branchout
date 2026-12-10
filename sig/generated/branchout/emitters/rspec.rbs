@@ -46,14 +46,14 @@ module Branchout
       TAKEN_NAMES: Array[String]
 
       # @rbs result: Engine::Result
-      # @rbs target: Target
+      # @rbs target: _Target
       # @rbs destination: String
       # @rbs require_by_name: bool
       # @rbs pin_keys: Array[String]
       # @rbs from: String
       # @rbs all_varied: bool
       # @rbs return: String
-      def self?.render: (Engine::Result result, Target target, String destination, ?require_by_name: bool, ?pin_keys: Array[String], ?from: String, ?all_varied: bool) -> String
+      def self?.render: (Engine::Result result, _Target target, String destination, ?require_by_name: bool, ?pin_keys: Array[String], ?from: String, ?all_varied: bool) -> String
     end
   end
 end

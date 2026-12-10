@@ -60,9 +60,9 @@ module Branchout
 
         @const: String
 
-        @target: Target
+        @target: _Target
 
-        def initialize: (Target, Array[Engine::Pin], Array[Symbol], Array[String], ?String) -> void
+        def initialize: (_Target, Array[Engine::Pin], Array[Symbol], Array[String], ?String) -> void
 
         def lines: () -> Array[String]
 

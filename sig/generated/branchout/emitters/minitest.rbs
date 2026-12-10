@@ -4,17 +4,17 @@ module Branchout
   module Emitters
     module Minitest
       # @rbs result: Engine::Result
-      # @rbs target: Target
+      # @rbs target: _Target
       # @rbs destination: String
       # @rbs require_by_name: bool
       # @rbs pin_keys: Array[String]
       # @rbs from: String
       # @rbs all_varied: bool
       # @rbs return: String
-      def self?.render: (Engine::Result result, Target target, String destination, ?require_by_name: bool, ?pin_keys: Array[String], ?from: String, ?all_varied: bool) -> String
+      def self?.render: (Engine::Result result, _Target target, String destination, ?require_by_name: bool, ?pin_keys: Array[String], ?from: String, ?all_varied: bool) -> String
 
-      # : (Target, Engine::Pin, String, Array[Symbol], Array[String], ?String) -> Array[String]
-      def self?.example_lines: (Target, Engine::Pin, String, Array[Symbol], Array[String], ?String) -> Array[String]
+      # : (_Target, Engine::Pin, String, Array[Symbol], Array[String], ?String) -> Array[String]
+      def self?.example_lines: (_Target, Engine::Pin, String, Array[Symbol], Array[String], ?String) -> Array[String]
 
       # The assertions that pin +pin+'s value, which +call+ gives.
       # +on+ is +call+ as a method's receiver.

@@ -365,7 +365,7 @@ module Branchout
     # one that never ends is a finding of its own.
     # +timeout_flag+ is the name the reader sets the timeout by: the CLI's
     # flag, or explore's keyword inside a suite.
-    #: (Array[String], Array[Engine::Pin], Integer | Float, String) -> void
+    #: (Array[String], Array[Engine::Pin], Integer | Float | nil, String) -> void
     def timed_out_brief(lines, pins, timeout, timeout_flag)
       return if pins.empty?
 

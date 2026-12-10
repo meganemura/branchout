@@ -4,7 +4,7 @@ module Branchout
   class Engine
     STRATEGY_ORDER: Array[String]
 
-    class Result < Struct[String | Integer | Array[String] | Integer | Float | Array[Arm] | Array[Finding] | Array[Pin] | bool | Array[Symbol] | Array[Runner::Callee] | Array[Target::Operator] | String? | Object?]
+    class Result < Struct[String | Integer | Array[String] | Integer | Float | nil | Array[Arm] | Array[Finding] | Array[Pin] | bool | Array[Symbol] | Array[Runner::Callee] | Array[Target::Operator] | String? | Object?]
       attr_accessor command(): String
 
       attr_accessor target(): String
@@ -19,7 +19,7 @@ module Branchout
 
       attr_accessor mutate_cap(): Integer
 
-      attr_accessor timeout(): Integer | Float
+      attr_accessor timeout(): Integer | Float | nil
 
       attr_accessor inputs_ran(): Integer
 
@@ -65,8 +65,8 @@ module Branchout
 
       attr_accessor spec_type(): Object?
 
-      def self.new: (?command: String, ?target: String, ?entry: String, ?seed: Integer, ?strategies: Array[String], ?random: Integer, ?mutate_cap: Integer, ?timeout: Integer | Float, ?inputs_ran: Integer, ?mutate_ran: Integer, ?random_ran: Integer, ?executions: Integer, ?covered: Array[Arm], ?frontier: Array[Arm], ?exceptions: Array[Finding], ?pins: Array[Pin], ?timed_out: Array[Pin], ?requires: Array[String], ?load_paths: Array[String], ?target_required: bool, ?private_calls: Array[Symbol], ?const_expression: String, ?repeated_inputs: Integer, ?not_counted: Array[Runner::Callee], ?operators: Array[Target::Operator], ?memos: Array[Target::Operator], ?defined_memos: Array[Target::Operator], ?boundaries: Array[Target::Operator], ?test_class: String?, ?spec_type: Object?) -> instance
-                  | ({ ?command: String, ?target: String, ?entry: String, ?seed: Integer, ?strategies: Array[String], ?random: Integer, ?mutate_cap: Integer, ?timeout: Integer | Float, ?inputs_ran: Integer, ?mutate_ran: Integer, ?random_ran: Integer, ?executions: Integer, ?covered: Array[Arm], ?frontier: Array[Arm], ?exceptions: Array[Finding], ?pins: Array[Pin], ?timed_out: Array[Pin], ?requires: Array[String], ?load_paths: Array[String], ?target_required: bool, ?private_calls: Array[Symbol], ?const_expression: String, ?repeated_inputs: Integer, ?not_counted: Array[Runner::Callee], ?operators: Array[Target::Operator], ?memos: Array[Target::Operator], ?defined_memos: Array[Target::Operator], ?boundaries: Array[Target::Operator], ?test_class: String?, ?spec_type: Object? }) -> instance
+      def self.new: (?command: String, ?target: String, ?entry: String, ?seed: Integer, ?strategies: Array[String], ?random: Integer, ?mutate_cap: Integer, ?timeout: Integer | Float | nil, ?inputs_ran: Integer, ?mutate_ran: Integer, ?random_ran: Integer, ?executions: Integer, ?covered: Array[Arm], ?frontier: Array[Arm], ?exceptions: Array[Finding], ?pins: Array[Pin], ?timed_out: Array[Pin], ?requires: Array[String], ?load_paths: Array[String], ?target_required: bool, ?private_calls: Array[Symbol], ?const_expression: String, ?repeated_inputs: Integer, ?not_counted: Array[Runner::Callee], ?operators: Array[Target::Operator], ?memos: Array[Target::Operator], ?defined_memos: Array[Target::Operator], ?boundaries: Array[Target::Operator], ?test_class: String?, ?spec_type: Object?) -> instance
+                  | ({ ?command: String, ?target: String, ?entry: String, ?seed: Integer, ?strategies: Array[String], ?random: Integer, ?mutate_cap: Integer, ?timeout: Integer | Float | nil, ?inputs_ran: Integer, ?mutate_ran: Integer, ?random_ran: Integer, ?executions: Integer, ?covered: Array[Arm], ?frontier: Array[Arm], ?exceptions: Array[Finding], ?pins: Array[Pin], ?timed_out: Array[Pin], ?requires: Array[String], ?load_paths: Array[String], ?target_required: bool, ?private_calls: Array[Symbol], ?const_expression: String, ?repeated_inputs: Integer, ?not_counted: Array[Runner::Callee], ?operators: Array[Target::Operator], ?memos: Array[Target::Operator], ?defined_memos: Array[Target::Operator], ?boundaries: Array[Target::Operator], ?test_class: String?, ?spec_type: Object? }) -> instance
     end
 
     # +pinned+ is false for a covered arm whose every input differed as a
@@ -178,7 +178,7 @@ module Branchout
 
     @mutate_cap: Integer
 
-    @timeout: Integer | Float
+    @timeout: Integer | Float | nil
 
     @command: String
 
@@ -190,14 +190,14 @@ module Branchout
     # @rbs strategies: Array[String]
     # @rbs random: Integer
     # @rbs mutate_cap: Integer
-    # @rbs timeout: Integer | Float
+    # @rbs timeout: Integer | Float | nil
     # @rbs command: String
     # @rbs requires: Array[String]
     # @rbs load_paths: Array[String]
     # @rbs host: Host?
     # @rbs after: Code?
     # @rbs return: Result
-    def self.explore: (target: String, entry: String, ?user_inputs: Array[Input], ?type_overrides: Array[String]?, ?seed: Integer, ?strategies: Array[String], ?random: Integer, ?mutate_cap: Integer, ?timeout: Integer | Float, ?command: String, ?requires: Array[String], ?load_paths: Array[String], ?host: Host?, ?after: Code?) -> Result
+    def self.explore: (target: String, entry: String, ?user_inputs: Array[Input], ?type_overrides: Array[String]?, ?seed: Integer, ?strategies: Array[String], ?random: Integer, ?mutate_cap: Integer, ?timeout: Integer | Float | nil, ?command: String, ?requires: Array[String], ?load_paths: Array[String], ?host: Host?, ?after: Code?) -> Result
 
     # +after+ is the inputs file's own after, the Code that reads what each
     # call left. The listed inputs have it already; the inputs that mutate
@@ -210,14 +210,14 @@ module Branchout
     # @rbs strategies: Array[String]
     # @rbs random: Integer
     # @rbs mutate_cap: Integer
-    # @rbs timeout: Integer | Float
+    # @rbs timeout: Integer | Float | nil
     # @rbs command: String
     # @rbs requires: Array[String]
     # @rbs load_paths: Array[String]
     # @rbs host: Host?
     # @rbs after: Code?
     # @rbs return: void
-    def initialize: (target: String, entry: String, user_inputs: Array[Input], type_overrides: Array[String]?, seed: Integer, strategies: Array[String], random: Integer, mutate_cap: Integer, timeout: Integer | Float, command: String, requires: Array[String], load_paths: Array[String], host: Host?, ?after: Code?) -> void
+    def initialize: (target: String, entry: String, user_inputs: Array[Input], type_overrides: Array[String]?, seed: Integer, strategies: Array[String], random: Integer, mutate_cap: Integer, timeout: Integer | Float | nil, command: String, requires: Array[String], load_paths: Array[String], host: Host?, ?after: Code?) -> void
 
     # : () -> Result
     def explore: () -> Result

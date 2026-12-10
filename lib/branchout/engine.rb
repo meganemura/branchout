@@ -13,7 +13,7 @@ module Branchout
       :strategies, #: Array[String]
       :random, #: Integer
       :mutate_cap, #: Integer
-      :timeout, #: Integer | Float
+      :timeout, #: Integer | Float | nil
       :inputs_ran, #: Integer
       :mutate_ran, #: Integer
       :random_ran, #: Integer
@@ -102,7 +102,7 @@ module Branchout
     # @rbs @strategies: Array[String]
     # @rbs @random: Integer
     # @rbs @mutate_cap: Integer
-    # @rbs @timeout: Integer | Float
+    # @rbs @timeout: Integer | Float | nil
     # @rbs @command: String
 
     # @rbs target: String
@@ -113,7 +113,7 @@ module Branchout
     # @rbs strategies: Array[String]
     # @rbs random: Integer
     # @rbs mutate_cap: Integer
-    # @rbs timeout: Integer | Float
+    # @rbs timeout: Integer | Float | nil
     # @rbs command: String
     # @rbs requires: Array[String]
     # @rbs load_paths: Array[String]
@@ -140,7 +140,7 @@ module Branchout
     # @rbs strategies: Array[String]
     # @rbs random: Integer
     # @rbs mutate_cap: Integer
-    # @rbs timeout: Integer | Float
+    # @rbs timeout: Integer | Float | nil
     # @rbs command: String
     # @rbs requires: Array[String]
     # @rbs load_paths: Array[String]

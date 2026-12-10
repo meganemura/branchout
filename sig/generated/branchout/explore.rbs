@@ -74,9 +74,9 @@ module Branchout
   # @rbs seed: Integer
   # @rbs random: Integer
   # @rbs mutate_cap: Integer
-  # @rbs timeout: Integer | Float
+  # @rbs timeout: Integer | Float | nil
   # @rbs return: String
-  def self?.explore: (String entry, within: Object, inputs: String | Array[plain], ?target: String?, ?emit_tests: String?, ?format: String | Symbol | nil, ?json: bool, ?verbose: bool, ?pin_keys: Array[String], ?requires: String | Array[String] | nil, ?around: Proc?, ?strategies: Array[String], ?seed: Integer, ?random: Integer, ?mutate_cap: Integer, ?timeout: Integer | Float) -> String
+  def self?.explore: (String entry, within: Object, inputs: String | Array[plain], ?target: String?, ?emit_tests: String?, ?format: String | Symbol | nil, ?json: bool, ?verbose: bool, ?pin_keys: Array[String], ?requires: String | Array[String] | nil, ?around: Proc?, ?strategies: Array[String], ?seed: Integer, ?random: Integer, ?mutate_cap: Integer, ?timeout: Integer | Float | nil) -> String
 
   # : (String) -> String
   def self?.defining_file: (String) -> String

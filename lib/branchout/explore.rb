@@ -92,7 +92,7 @@ module Branchout
   # @rbs seed: Integer
   # @rbs random: Integer
   # @rbs mutate_cap: Integer
-  # @rbs timeout: Integer | Float
+  # @rbs timeout: Integer | Float | nil
   # @rbs return: String
   def explore(entry, within:, inputs:, target: nil, emit_tests: nil, format: nil, json: false, verbose: false, pin_keys: [],
               requires: nil, around: nil, strategies: %w[inputs], seed: 0, random: 16, mutate_cap: 256, timeout: 1)

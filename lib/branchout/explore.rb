@@ -72,8 +72,6 @@ module Branchout
 
   RUN_ONLY = ->(&input) { input.call } #: Proc
 
-  module_function
-
   # Explores +entry+ ("Loan#approve" or "Room.open!") from inside a test, and
   # returns the report the CLI prints. +within+ is the running test: pass
   # self. +inputs+ is the inputs file's list, or its path. The target is the
@@ -123,6 +121,10 @@ module Branchout
     json ? Report.json(result, pin_keys: pin_keys) : Report.text(result, tests: emit_tests, verbose: verbose, verbose_flag: "verbose: true", timeout_flag: "timeout:", pin_keys: pin_keys)
   end
 
+  module_function :explore
+
+  private
+
   #: (String) -> String
   def defining_file(entry)
     match = /\A(.+?)([.#])([^.#]+)\z/.match(entry)
@@ -165,5 +167,13 @@ module Branchout
     group.metadata[:type] if group.respond_to?(:metadata)
   end
 
-  private_class_method :spec_type_of, :defining_file, :parse_inputs, :loaded_helper
+  # RBS self? makes the singleton copy public. These copies are private too.
+  # @rbs!
+  #   private def self.defining_file: (String) -> String
+  #   private def self.parse_inputs: (Object) -> Array[Input]
+  #   private def self.loaded_helper: () -> String?
+  #   private def self.spec_type_of: (Object) -> Object?
+  helpers = %i[spec_type_of defining_file parse_inputs loaded_helper]
+  module_function(*helpers)
+  private_class_method(*helpers)
 end

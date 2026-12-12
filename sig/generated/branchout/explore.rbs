@@ -79,18 +79,28 @@ module Branchout
   # @rbs return: String
   def self?.explore: (String entry, within: Object, inputs: String | Array[plain], ?target: String?, ?emit_tests: String?, ?format: String | Symbol | nil, ?json: bool, ?verbose: bool, ?pin_keys: Array[String], ?requires: String | Array[String] | nil, ?around: Proc?, ?strategies: Array[String], ?seed: Integer, ?random: Integer, ?mutate_cap: Integer, ?timeout: Integer | Float | nil) -> String
 
+  private
+
   # : (String) -> String
-  def self?.defining_file: (String) -> String
+  def defining_file: (String) -> String
 
   # Symbol keys and JSON values come back as an inputs file would give them.
   # : (Object) -> Array[Input]
-  def self?.parse_inputs: (Object) -> Array[Input]
+  def parse_inputs: (Object) -> Array[Input]
 
   # : () -> String?
-  def self?.loaded_helper: () -> String?
+  def loaded_helper: () -> String?
 
   # An RSpec example group's class answers metadata, which this check has
   # no signature for, so steep does not check that call.
   # : (Object) -> Object?
-  def self?.spec_type_of: (Object) -> Object?
+  def spec_type_of: (Object) -> Object?
+
+  private def self.defining_file: (String) -> String
+
+  private def self.parse_inputs: (Object) -> Array[Input]
+
+  private def self.loaded_helper: () -> String?
+
+  private def self.spec_type_of: (Object) -> Object?
 end

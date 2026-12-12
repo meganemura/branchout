@@ -4,6 +4,26 @@ module Branchout
   module Emitters
     # Shared, deterministic rendering used by every characterization emitter.
     module Support
+      # A Symbol Hash key in a path. It is a step of its own, so a String key
+      # of the same name makes another path and the two inputs read apart.
+      class SymbolKey < Data
+        attr_reader name(): String
+
+        def self.new: (String name) -> instance
+                    | (name: String) -> instance
+
+        def self.members: () -> [ :name ]
+
+        def members: () -> [ :name ]
+      end
+
+      # Its method is in a class body, not in the block of Data.define, so
+      # that rbs-inline reads its type and steep checks it.
+      class SymbolKey
+        # : () -> String
+        def to_s: () -> String
+      end
+
       # A step of a path into an input or a value: a Symbol names a part
       # of the input, a String a String Hash key, a SymbolKey a Symbol Hash
       # key, an Integer a position, a CallHead the call before its
@@ -399,26 +419,6 @@ module Branchout
 
       # : (step?) -> String
       def self?.key_literal: (step?) -> String
-
-      # A Symbol Hash key in a path. It is a step of its own, so a String key
-      # of the same name makes another path and the two inputs read apart.
-      class SymbolKey < Data
-        attr_reader name(): String
-
-        def self.new: (String name) -> instance
-                    | (name: String) -> instance
-
-        def self.members: () -> [ :name ]
-
-        def members: () -> [ :name ]
-      end
-
-      # Its method is in a class body, not in the block of Data.define, so
-      # that rbs-inline reads its type and steep checks it.
-      class SymbolKey
-        # : () -> String
-        def self?.to_s: () -> String
-      end
 
       # : (step?) -> bool
       def self?.key_step?: (step?) -> bool

@@ -10,6 +10,19 @@ module Branchout
   module Emitters
     # Shared, deterministic rendering used by every characterization emitter.
     module Support
+      # A Symbol Hash key in a path. It is a step of its own, so a String key
+      # of the same name makes another path and the two inputs read apart.
+      SymbolKey = Data.define(
+        :name #: String
+      )
+
+      # Its method is in a class body, not in the block of Data.define, so
+      # that rbs-inline reads its type and steep checks it.
+      class SymbolKey
+        #: () -> String
+        def to_s = name
+      end
+
       module_function
 
       # @rbs!
@@ -1037,19 +1050,6 @@ module Branchout
         return "#{key.inspect} =>" unless key.is_a?(SymbolKey)
 
         key.name.match?(/\A[A-Za-z_][A-Za-z0-9_]*[?!]?\z/) ? "#{key.name}:" : "#{key.name.to_sym.inspect} =>"
-      end
-
-      # A Symbol Hash key in a path. It is a step of its own, so a String key
-      # of the same name makes another path and the two inputs read apart.
-      SymbolKey = Data.define(
-        :name #: String
-      )
-
-      # Its method is in a class body, not in the block of Data.define, so
-      # that rbs-inline reads its type and steep checks it.
-      class SymbolKey
-        #: () -> String
-        def to_s = name
       end
 
       #: (step?) -> bool

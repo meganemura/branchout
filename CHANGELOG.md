@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The RBS keeps the four helpers of `Branchout.explore` private and declares `SymbolKey#to_s` on instances only.
+
 - The generated RBS marks the five private helper methods on `Branchout::Runner` private, matching their visibility in Ruby.
 
 - An empty `.git` directory no longer makes unrelated files look like part of the emitted test's project. Linked worktrees still count as projects.

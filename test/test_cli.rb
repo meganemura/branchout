@@ -2033,6 +2033,22 @@ class CLITest < Minitest::Test
     end
   end
 
+  def test_a_load_error_without_a_message_or_name_still_reports_the_cause
+    Dir.mktmpdir do |dir|
+      target = File.join(dir, "t.rb")
+      {
+        'raise NameError, ""' => "(no message) (NameError).",
+        'raise NameError, "bad name"' => "bad name (NameError).",
+        'raise Class.new(StandardError) { def to_s = nil }' => "(no message) (StandardError at #{target}:1)"
+      }.each do |source, expected|
+        File.write(target, "#{source}\nclass T\n  def self.f = 1\nend\n")
+        _stdout, stderr, status = run_cli("explore", target, "T.f", "--strategy", "inputs", "--random", "0")
+        refute status.success?
+        assert_equal "branchout: failed to load #{target}: #{expected}\n", stderr
+      end
+    end
+  end
+
   # A Rails app's environment raises when a setting is missing. The run
   # stops with one line that names the file that raised and where.
   def test_an_error_raised_while_a_require_file_loads_is_one_line
@@ -2437,6 +2453,19 @@ class CLITest < Minitest::Test
       assert_equal "", stdout
       assert_equal "branchout: the input [{\"ruby\":\"raise ArgumentError, 'no row'\"}] raised ArgumentError " \
                    "in its own Ruby before FixtureSpin.forever ran: no row. Fix the input.\n", stderr
+    end
+  end
+
+  def test_an_anonymous_input_error_with_a_nil_message_has_a_stable_diagnostic
+    Dir.mktmpdir do |dir|
+      source = "raise Class.new(StandardError) { def to_s = nil }"
+      path = write_inputs(dir, {"inputs" => [[{"ruby" => source}]]})
+      stdout, stderr, status = run_cli("explore", "test/fixtures/spin.rb", "FixtureSpin.forever",
+                                       "--strategy", "inputs", "--random", "0", "--inputs", path)
+      refute status.success?
+      assert_empty stdout
+      assert_equal "branchout: inputs[0] raised StandardError " \
+                   "in its own Ruby before FixtureSpin.forever ran: (no message). Fix the input.\n", stderr
     end
   end
 

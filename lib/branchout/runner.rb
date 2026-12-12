@@ -329,6 +329,15 @@ module Branchout
                    "of the exploring test, which the emitted test does not have.#{savepoint} Build it in the input's Ruby."
     end
 
+    # A loader can add a whole boot log. The CLI shows its first line,
+    # while input and after failures retain the full text on one line.
+    #: (Exception, ?first_line: bool) -> String
+    def diagnostic_message(error, first_line: false)
+      raw = ExceptionInfo.message_of(error)
+      text = first_line ? raw.lines.first.to_s.strip : ExceptionInfo.one_line(raw)
+      text.empty? ? "(no message)" : text
+    end
+
     #: () -> void
     def boot
       CoverageSession.install
@@ -357,13 +366,14 @@ module Branchout
       rescue LoadError, SyntaxError => e
         raise Error, "failed to load #{Target.display_path(loading)}: #{e.message}"
       rescue NameError => e
-        hint = " Pass the file that defines #{e.name} with --require." unless e.is_a?(NoMethodError)
-        raise Error, "failed to load #{Target.display_path(loading)}: #{e.message.lines.first.strip} (#{e.class}).#{hint}"
+        name = e.name.to_s
+        hint = e.is_a?(NoMethodError) || name.empty? ? "" : " Pass the file that defines #{name} with --require."
+        raise Error, "failed to load #{Target.display_path(loading)}: #{diagnostic_message(e, first_line: true)} (#{ExceptionInfo.class_name_of(e)}).#{hint}"
       rescue StandardError => e
         raised = e.backtrace_locations&.first
         path = raised&.path
-        at = " at #{Target.display_path(path)}:#{raised&.lineno}" if path
-        raise Error, "failed to load #{Target.display_path(loading)}: #{e.message.lines.first&.strip} (#{e.class}#{at})"
+        at = raised && path ? " at #{Target.display_path(path)}:#{raised.lineno}" : ""
+        raise Error, "failed to load #{Target.display_path(loading)}: #{diagnostic_message(e, first_line: true)} (#{ExceptionInfo.class_name_of(e)}#{at})"
       end
       unless target_measured?
         raise Error, "#{@target.display_path} loaded before explore set up coverage, so Coverage has no arms for it, " \
@@ -697,8 +707,8 @@ module Branchout
       rescue TimedOut
         raise Error, "the after #{after.source.inspect} of #{named(input)} did not end within the timeout. Fix the after."
       rescue Exception => e # rubocop:disable Lint/RescueException
-        raise Error, "the after #{after.source.inspect} of #{named(input)} raised #{e.class}: " \
-                     "#{ExceptionInfo.one_line(e.message)}. Fix the after."
+        raise Error, "the after #{after.source.inspect} of #{named(input)} raised #{ExceptionInfo.class_name_of(e)}: " \
+                     "#{diagnostic_message(e)}. Fix the after."
       end
     end
 
@@ -727,10 +737,12 @@ module Branchout
       raise unless frames.any? { |frame| frame.path == "(input)" } &&
                    frames.take_while { |frame| frame.path != "(input)" }.none? { |frame| own_file?(frame.path.to_s) }
 
-      factory = " a bare #{e.name} or build needs FactoryBot::Syntax::Methods in the suite; without it write FactoryBot.#{e.name}." if
-        e.is_a?(NoMethodError) && FACTORY_METHODS.include?(e.name)
-      raise Error, "#{named(input)} raised #{e.class} in its own Ruby before #{@target.entry} ran: " \
-                   "#{ExceptionInfo.one_line(e.message)}. Fix the input#{factory ? ":#{factory}" : "."}"
+      method = e.name if e.is_a?(NoMethodError)
+      if method && FACTORY_METHODS.include?(method)
+        factory = " a bare #{method} or build needs FactoryBot::Syntax::Methods in the suite; without it write FactoryBot.#{method}."
+      end
+      raise Error, "#{named(input)} raised #{ExceptionInfo.class_name_of(e)} in its own Ruby before #{@target.entry} ran: " \
+                   "#{diagnostic_message(e)}. Fix the input#{factory ? ":#{factory}" : "."}"
     end
 
     #: (String) -> bool
@@ -821,7 +833,7 @@ module Branchout
   class Runner::ExceptionInfo
     #: (Exception, String, String) -> Runner::ExceptionInfo
     def self.from(exception, display_path, real_path)
-      raw = exception.message.to_s
+      raw = message_of(exception)
       # A cut from 0 is a String, empty when the message is.
       clean = one_line(raw.gsub(/#<[^>]*>/, "#<obj>").gsub(/0x[0-9a-f]+/i, "0xID"))[0, 180] #: String
       pattern = frame_pattern(raw)
@@ -829,14 +841,25 @@ module Branchout
       stable = pattern.nil? && whole
       loc = locate(exception, display_path, real_path)
       # RBS gives NameError#name as a String, but Ruby gives the Symbol.
-      named_error = exception.name if exception.is_a?(NameError) #: Object?
+      named_error = (exception.name if exception.is_a?(NameError)) #: (String | Symbol)?
       missing = named_error if named_error.is_a?(Symbol)
-      # An anonymous class has no name to pin, so its nearest named
-      # superclass stands in, as it does for a value: assert_raises and
-      # raise_error match a subclass too. Exception has a name, so one is found.
-      named = exception.class.ancestors.find { |mod| mod.is_a?(Class) && mod.name }&.name || "Exception"
-      new(class_name: named, message: clean, loc: loc, stable_message: stable, name: missing, exact_message: (raw if stable),
+      new(class_name: class_name_of(exception), message: clean, loc: loc, stable_message: stable, name: missing, exact_message: (raw if stable),
           message_pattern: (pattern if whole))
+    end
+
+    # Exception#message delegates to the target's #to_s, which can
+    # return nil despite the core signature. Keep the original error.
+    #: (Exception) -> String
+    def self.message_of(exception)
+      message = exception.message #: String?
+      message.to_s
+    end
+
+    # An anonymous class has no name to pin, and interpolating the class
+    # would put a different object address in each run's diagnostics.
+    #: (Exception) -> String
+    def self.class_name_of(exception)
+      exception.class.ancestors.find { |mod| mod.is_a?(Class) && mod.name }&.name || "Exception"
     end
 
     # A report line holds the whole message, so each line break, with the

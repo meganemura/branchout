@@ -243,6 +243,11 @@ module Branchout
     # : [T] (Host, Input) { () -> T } -> T
     def refusing_lets: [T] (Host, Input) { () -> T } -> T
 
+    # A loader can add a whole boot log. The CLI shows its first line,
+    # while input and after failures retain the full text on one line.
+    # : (Exception, ?first_line: bool) -> String
+    def diagnostic_message: (Exception, ?first_line: bool) -> String
+
     # : () -> void
     def boot: () -> void
 
@@ -403,6 +408,16 @@ module Branchout
   class Runner::ExceptionInfo
     # : (Exception, String, String) -> Runner::ExceptionInfo
     def self.from: (Exception, String, String) -> Runner::ExceptionInfo
+
+    # Exception#message delegates to the target's #to_s, which can
+    # return nil despite the core signature. Keep the original error.
+    # : (Exception) -> String
+    def self.message_of: (Exception) -> String
+
+    # An anonymous class has no name to pin, and interpolating the class
+    # would put a different object address in each run's diagnostics.
+    # : (Exception) -> String
+    def self.class_name_of: (Exception) -> String
 
     # A report line holds the whole message, so each line break, with the
     # blanks around it, becomes one space. Other whitespace is part of

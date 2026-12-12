@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Load, input and after errors now report empty messages safely and use stable names for anonymous exceptions. A NameError without a name no longer suggests an empty constant for `--require`.
+
 - The gem's RBS manifest loads the signatures it references from `prism`.
 
 - Test names keep a returned Hash intact when different keys such as `1` and `"1"` would share a path. Naming nested values under those keys could lose a value or raise an error.

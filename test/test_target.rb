@@ -96,6 +96,12 @@ class TargetTest < Minitest::Test
     File.delete(path) if path && File.file?(path)
   end
 
+  def test_a_target_without_memos_has_two_empty_lists
+    target = Branchout::Target.parse(File.join(@root, "test/fixtures/delegate.rb"), "FixtureMaker.build")
+    assert_equal [], target.memos
+    assert_equal [], target.defined_memos
+  end
+
   def test_bad_entry
     error = assert_raises(Branchout::Error) do
       Branchout::Target.parse(File.join(@root, "test/fixtures/magic.rb"), "nope")

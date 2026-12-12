@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Input files now reject false for types and kwargs with a location in the file. The warning for quoted strings requires matching opening and closing quotes.
+
 - Load, input and after errors now report empty messages safely and use stable names for anonymous exceptions. A NameError without a name no longer suggests an empty constant for `--require`.
 
 - The gem's RBS manifest loads the signatures it references from `prism`.

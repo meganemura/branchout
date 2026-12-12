@@ -131,6 +131,10 @@ class MutatorTest < Minitest::Test
   end
 
   INPUT_FILE_ERRORS = {
+    '{"inputs":[],"types":false}' => "types must be an array",
+    '{"inputs":[{"kwargs":false}]}' => "inputs[0] input kwargs must be an object",
+    '{"inputs":[{"new":{"kwargs":false}}]}' => "inputs[0] new input kwargs must be an object",
+    '{"inputs":[{"setup":[{"method":"add","kwargs":false}]}]}' => "inputs[0] setup[0] input kwargs must be an object",
     "[1" => "invalid JSON in",
     "{}" => "is missing \"inputs\"",
     "{\"inputs\": 1}" => "inputs must be an array",
@@ -230,6 +234,11 @@ class MutatorTest < Minitest::Test
         assert_includes error.message, message, body
       end
     end
+  end
+
+  def test_missing_type_names_the_problem
+    error = assert_raises(Branchout::Error) { Branchout::Input.zero(nil) }
+    assert_equal "missing input type", error.message
   end
 
   def test_null_kwargs_is_no_keywords

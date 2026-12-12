@@ -154,17 +154,10 @@ module Branchout
       end
 
       @args = normalized
-      raw_kwargs = kwargs || {}
-      unless raw_kwargs.is_a?(Hash)
-        raise Error, "input kwargs must be an object"
-      end
-
-      named = {} #: Hash[String, value]
-      raw_kwargs.each { |key, value| named[key.to_s] = normalize(value) }
-      deep_freeze(named)
-      @kwargs = named
+      @kwargs = normalize_kwargs(kwargs)
+      deep_freeze(@kwargs)
       @receiver = receiver
-      @setup = setup.map { |call| SetupCall.new(-call.method_name.to_s, call.arguments).freeze }.freeze
+      @setup = setup.map { |call| SetupCall.new(normalize_name(call.method_name), call.arguments).freeze }.freeze
       @pin_keys = pin_keys&.map { |key| -key }.freeze
       @block = block
       @before = before
@@ -282,6 +275,7 @@ module Branchout
       when "hash"
         {} #: Hash[bot, bot]
       when "bool" then false
+      when nil then raise Error, "missing input type"
       else
         raise Error, "unknown type #{type}"
       end
@@ -308,7 +302,7 @@ module Branchout
         return Code.parse(source) if code?(value) && source.is_a?(String)
 
         out = {} #: Hash[String, value]
-        value.each { |key, item| out[key.to_s] = normalize(item) }
+        value.each { |key, item| out[normalize_name(key)] = normalize(item) }
         out
       else
         raise Error, "unsupported input value #{value.class}"
@@ -333,6 +327,25 @@ module Branchout
         value.each { |key, item| deep_freeze(item) }
         value.freeze
       end
+    end
+
+    private
+
+    # Input files supply any JSON value here. Only null stands for
+    # omitted keywords; false must not silently change the call.
+    #: (plain) -> Hash[String, value]
+    def normalize_kwargs(raw)
+      return {} if raw.nil?
+      raise Error, "input kwargs must be an object" unless raw.is_a?(Hash)
+
+      named = {} #: Hash[String, value]
+      raw.each { |key, item| named[normalize_name(key)] = normalize(item) }
+      named
+    end
+
+    #: (String | Symbol) -> String
+    def normalize_name(name)
+      -name.to_s
     end
   end
 end

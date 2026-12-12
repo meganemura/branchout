@@ -134,10 +134,8 @@ module Branchout
         end
       end
 
-      target = positionals.shift
-      entry = opts[:entry] || positionals.shift
-      raise Error, "missing TARGET" unless target
-      raise Error, "missing ENTRY" unless entry
+      target = positionals.shift || raise(Error, "missing TARGET")
+      entry = opts[:entry] || positionals.shift || raise(Error, "missing ENTRY")
       raise Error, "unexpected arguments: #{positionals.join(" ")}" unless positionals.empty?
       raise Error, "seed must be >= 0" if opts[:seed].negative?
       raise Error, "random count must be >= 0" if opts[:random].negative?
@@ -197,7 +195,7 @@ module Branchout
                        "but it branches at the operators OPERATORS lists, and coverage does not see which side of " \
                        "||, &&, ||=, or &&= ran. Give inputs that make each left side truthy and falsy. " \
                        "Use --inputs to choose which calls --emit-tests should pin."
-        elsif result.covered.empty? && result.frontier.empty? && !Array(result.memos).empty?
+        elsif result.covered.empty? && result.frontier.empty? && !result.memos.empty?
           memos = result.memos.map { |found| "`#{found.text}` at #{found.loc}" }
           $stderr.puts "branchout: #{entry} and the methods it calls in #{result.target} have no arm that branch coverage counts, " \
                        "and their only #{memos.one? ? "branch is the memo" : "branches are the memos"} #{memos.join(", ")}. " \
@@ -211,7 +209,7 @@ module Branchout
                        "Only a bare call, a self. call, and a call on new are followed; target the method that branches. " \
                        "Use --inputs to choose which calls --emit-tests should pin."
         end
-        Array(result.defined_memos).each do |found|
+        result.defined_memos.each do |found|
           $stderr.puts "branchout: `#{found.text}` at #{found.loc} is a memo. Its cached arm runs only on a second call on the same object, " \
                        "and returns what the first call stored, so the value an input that covers it pins is the same with the memo or without it. " \
                        "Test the memo by hand: call the method twice on one object and check that the second call does not compute the value again, " \

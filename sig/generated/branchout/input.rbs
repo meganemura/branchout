@@ -176,5 +176,15 @@ module Branchout
     # Freezes +value+ and every Array and Hash in it, in place.
     # : (value) -> void
     def deep_freeze: (value) -> void
+
+    private
+
+    # Input files supply any JSON value here. Only null stands for
+    # omitted keywords; false must not silently change the call.
+    # : (plain) -> Hash[String, value]
+    def normalize_kwargs: (plain) -> Hash[String, value]
+
+    # : (String | Symbol) -> String
+    def normalize_name: (String | Symbol) -> String
   end
 end

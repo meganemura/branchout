@@ -554,6 +554,32 @@ class CLITest < Minitest::Test
     end
   end
 
+  def test_false_is_not_a_missing_type_list_or_keyword_map
+    Dir.mktmpdir do |dir|
+      [
+        [{"types" => false, "inputs" => []}, "types must be an array"],
+        [{"inputs" => [{"args" => [1], "kwargs" => false}]}, "inputs[0] input kwargs must be an object"]
+      ].each do |body, message|
+        path = write_inputs(dir, body)
+        stdout, stderr, status = run_cli("explore", "test/fixtures/magic.rb", "FixtureMagic.classify", "--inputs", path)
+        refute status.success?
+        assert_empty stdout
+        assert_equal "branchout: #{path} #{message}\n", stderr
+      end
+    end
+  end
+
+  def test_unmatched_quotes_are_part_of_the_argument
+    Dir.mktmpdir do |dir|
+      target = File.join(dir, "code.rb")
+      File.write(target, "module Code\n  def self.parse(raw) = raw.empty? ? nil : raw.size\nend\n")
+      inputs = write_inputs(dir, [["'hmm"], ["'mismatch\""], ['"'], ["'"]])
+      _stdout, stderr, status = run_cli("explore", target, "Code.parse", "--inputs", inputs, "--strategy", "inputs")
+      assert status.success?, stderr
+      assert_empty stderr
+    end
+  end
+
   def test_each_run_of_arms_with_one_nearest_input_gets_its_own_nearest_line
     Dir.mktmpdir do |dir|
       target = File.join(dir, "pair.rb")
@@ -2561,6 +2587,8 @@ class CLITest < Minitest::Test
   end
 
   USAGE_ERRORS = {
+    %w[explore --entry A.b] => "missing TARGET",
+    %w[explore --verbose test/fixtures/magic.rb] => "missing ENTRY",
     %w[explore test/fixtures/magic.rb] => "missing ENTRY",
     %w[explore test/fixtures/magic.rb A.b extra] => "unexpected arguments: extra",
     %w[explore t.rb A.b --seed -1] => "seed must be >= 0",

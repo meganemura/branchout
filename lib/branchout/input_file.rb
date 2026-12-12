@@ -29,7 +29,7 @@ module Branchout
         after = parse_after(data["after"], path) if data.key?("after")
       end
       raise Error, "#{path} inputs must be an array" unless entries.is_a?(Array)
-      if types && !types.is_a?(Array)
+      unless types.nil? || types.is_a?(Array)
         raise Error, "#{path} types must be an array"
       end
       if types&.any? { |type| !Mutator::TYPES.include?(type) }
@@ -103,7 +103,7 @@ module Branchout
         # still ignored.
         note = entry["note"] if entry["note"].is_a?(String)
         after = parse_after(entry["after"], label) if entry.key?("after")
-        Input.new(args: entry.fetch("args", []), kwargs: entry["kwargs"] || {}, receiver: receiver, setup: setup, pin_keys: pin_keys, block: block,
+        Input.new(args: entry.fetch("args", []), kwargs: entry["kwargs"], receiver: receiver, setup: setup, pin_keys: pin_keys, block: block,
                   before: before, note: (note unless note&.strip&.empty?), after: after)
       else
         raise Error, "#{label} is #{JSON.generate(entry)}, not a call; write each call as an array of its arguments, such as #{JSON.generate([entry])}"
@@ -123,9 +123,9 @@ module Branchout
         named = input.args.each_with_index.map { |value, at| ["args[#{at}]", value] } +
                 input.kwargs.map { |key, value| ["kwargs.#{key}", value] }
         named.filter_map do |place, value|
-          next unless value.is_a?(String) && value.length >= 2 && value.match?(/\A(["']).*\z/m)
+          next unless value.is_a?(String)
 
-          unquoted = value[1...-1] #: String
+          unquoted = value[/\A(["'])(.*)\1\z/m, 2] or next
           "inputs[#{index}] #{place} is the String #{value.inspect}, quotes included. " \
             "An inputs file is JSON, so write #{unquoted.inspect} for the #{unquoted.empty? ? "empty String" : "String #{unquoted}"}, " \
             "or {\"ruby\": \"...\"} for Ruby source. Keep the quotes only if the method should get them."
@@ -156,10 +156,10 @@ module Branchout
 
         begin
           block = Code.block(step["block"]) if step.key?("block")
+          Input::SetupCall.new(name, Input.new(args: step.fetch("args", []), kwargs: step["kwargs"], block: block))
         rescue Error => e
           raise Error, "#{step_label} #{e.message}"
         end
-        Input::SetupCall.new(name, Input.new(args: step.fetch("args", []), kwargs: step["kwargs"] || {}, block: block))
       end
     end
   end

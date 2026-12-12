@@ -122,7 +122,7 @@ module Branchout
       @source = File.read(@path)
       @entry = entry
       @type_overrides = type_overrides
-      match = ENTRY_RE.match(entry.to_s)
+      match = ENTRY_RE.match(entry)
       raise Error, "bad entry #{entry.inspect} (want Const.method or Const#method)" unless match
 
       @const_name = match[1]

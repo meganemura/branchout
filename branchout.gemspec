@@ -24,7 +24,7 @@ Gem::Specification.new do |spec|
     "hyperdrive_artifacts" => "skill"
   }
   spec.required_ruby_version = ">= 3.3"
-  spec.files = Dir["lib/**/*", "sig/**/*.rbs", "bin/*", "skills/**/*", "README.md", "README.ja.md", "AGENTS.md", "LICENSE", "examples/**/*"]
+  spec.files = Dir["lib/**/*", "sig/manifest.yaml", "sig/**/*.rbs", "bin/*", "skills/**/*", "README.md", "README.ja.md", "AGENTS.md", "LICENSE", "examples/**/*"]
   spec.bindir = "bin"
   spec.executables = ["branchout"]
   spec.require_paths = ["lib"]

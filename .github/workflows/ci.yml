@@ -81,6 +81,8 @@ jobs:
       # intent-to-add makes a new .rbs that nobody committed show in the diff.
       - name: Check that sig/generated is committed
         run: git add --intent-to-add sig && git diff --exit-code sig
+      - name: Validate the signatures without development stubs
+        run: bundle exec rbs -r branchout validate
       - name: Check the types
         run: |
           # Steep logs FATAL or ERROR and skips the rest of a method when it

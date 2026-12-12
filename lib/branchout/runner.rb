@@ -213,21 +213,24 @@ module Branchout
       keys.length == first.length ? :whole : keys.map(&:to_s)
     end
 
-    # A literal is pinned by its value, anything else by its class and the
-    # literals inside it.
-    #: (untyped, untyped) -> bool
-    def self.same_pin?(first, second)
-      return first.eql?(second) if Emitters::Support.literal?(first) || Emitters::Support.literal?(second)
-      return false unless first.class == second.class
+    class << self
+      private
 
-      case first
-      when Array then first.length == second.length && first.zip(second).all? { |a, b| same_pin?(a, b) }
-      when Hash then first.keys == second.keys && first.all? { |key, item| same_pin?(item, second[key]) }
-      when Struct, Data then same_pin?(first.to_h, second.to_h)
-      else true
+      # A literal is pinned by its value, anything else by its class and the
+      # literals inside it.
+      #: (untyped, untyped) -> bool
+      def same_pin?(first, second)
+        return first.eql?(second) if Emitters::Support.literal?(first) || Emitters::Support.literal?(second)
+        return false unless first.class == second.class
+
+        case first
+        when Array then first.length == second.length && first.zip(second).all? { |a, b| same_pin?(a, b) }
+        when Hash then first.keys == second.keys && first.all? { |key, item| same_pin?(item, second[key]) }
+        when Struct, Data then same_pin?(first.to_h, second.to_h)
+        else true
+        end
       end
     end
-    private_class_method :same_pin?
 
     #: (Input, bool) -> Execution
     def attempt(input, thawed)
@@ -255,50 +258,53 @@ module Branchout
       cyclic?(value, seen.compare_by_identity) ? acyclic(value, inside.compare_by_identity) : value
     end
 
-    #: (untyped) -> bool
-    def self.container?(value)
-      value.is_a?(Array) || value.is_a?(Hash) || value.is_a?(Set) || value.is_a?(Struct) || value.is_a?(Data)
-    end
+    class << self
+      private
 
-    #: (untyped) -> Array[untyped]
-    def self.parts(value)
-      case value
-      when Hash then value.values
-      when Struct, Data then value.to_h.values
-      else value.to_a
+      #: (untyped) -> bool
+      def container?(value)
+        value.is_a?(Array) || value.is_a?(Hash) || value.is_a?(Set) || value.is_a?(Struct) || value.is_a?(Data)
+      end
+
+      #: (untyped) -> Array[untyped]
+      def parts(value)
+        case value
+        when Hash then value.values
+        when Struct, Data then value.to_h.values
+        else value.to_a
+        end
+      end
+
+      # +inside+ holds the containers on the way from the top to +value+.
+      #: (untyped, Hash[untyped, bool]) -> bool
+      def cyclic?(value, inside)
+        return false unless container?(value)
+        return true if inside.key?(value)
+
+        inside[value] = true
+        found = parts(value).any? { |part| cyclic?(part, inside) }
+        inside.delete(value)
+        found
+      end
+
+      #: (untyped, Hash[untyped, bool]) -> untyped
+      def acyclic(value, inside)
+        return value unless container?(value)
+        return Cycle.new(value.class) if inside.key?(value)
+
+        inside[value] = true
+        copy = ->(part) { acyclic(part, inside) }
+        result = case value
+          when Array then value.map(&copy)
+          when Hash then value.transform_values(&copy)
+          when Set then Set.new(value.map(&copy))
+          when Data then value.with(**value.to_h.transform_values(&copy))
+          else value.dup.tap { |dup| value.each_pair { |key, part| dup[key] = copy.(part) } }
+        end
+        inside.delete(value)
+        result
       end
     end
-
-    # +inside+ holds the containers on the way from the top to +value+.
-    #: (untyped, Hash[untyped, bool]) -> bool
-    def self.cyclic?(value, inside)
-      return false unless container?(value)
-      return true if inside.key?(value)
-
-      inside[value] = true
-      found = parts(value).any? { |part| cyclic?(part, inside) }
-      inside.delete(value)
-      found
-    end
-
-    #: (untyped, Hash[untyped, bool]) -> untyped
-    def self.acyclic(value, inside)
-      return value unless container?(value)
-      return Cycle.new(value.class) if inside.key?(value)
-
-      inside[value] = true
-      copy = ->(part) { acyclic(part, inside) }
-      result = case value
-        when Array then value.map(&copy)
-        when Hash then value.transform_values(&copy)
-        when Set then Set.new(value.map(&copy))
-        when Data then value.with(**value.to_h.transform_values(&copy))
-        else value.dup.tap { |dup| value.each_pair { |key, part| dup[key] = copy.(part) } }
-      end
-      inside.delete(value)
-      result
-    end
-    private_class_method :container?, :parts, :cyclic?, :acyclic
 
     # [the value, the error the method raised, whether explore's timeout stopped it]
     #: (Input, bool) -> [untyped, ExceptionInfo?, bool]

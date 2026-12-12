@@ -210,7 +210,7 @@ module Branchout
     # A literal is pinned by its value, anything else by its class and the
     # literals inside it.
     # : (untyped, untyped) -> bool
-    def self.same_pin?: (untyped, untyped) -> bool
+    private def self.same_pin?: (untyped, untyped) -> bool
 
     # : (Input, bool) -> Execution
     def attempt: (Input, bool) -> Execution
@@ -223,17 +223,17 @@ module Branchout
     def self.without_cycles: (untyped) -> untyped
 
     # : (untyped) -> bool
-    def self.container?: (untyped) -> bool
+    private def self.container?: (untyped) -> bool
 
     # : (untyped) -> Array[untyped]
-    def self.parts: (untyped) -> Array[untyped]
+    private def self.parts: (untyped) -> Array[untyped]
 
     # +inside+ holds the containers on the way from the top to +value+.
     # : (untyped, Hash[untyped, bool]) -> bool
-    def self.cyclic?: (untyped, Hash[untyped, bool]) -> bool
+    private def self.cyclic?: (untyped, Hash[untyped, bool]) -> bool
 
     # : (untyped, Hash[untyped, bool]) -> untyped
-    def self.acyclic: (untyped, Hash[untyped, bool]) -> untyped
+    private def self.acyclic: (untyped, Hash[untyped, bool]) -> untyped
 
     # [the value, the error the method raised, whether explore's timeout stopped it]
     # : (Input, bool) -> [untyped, ExceptionInfo?, bool]

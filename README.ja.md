@@ -2,7 +2,8 @@
 
 English: [README.md](README.md).
 
-branchout は、Ruby のメソッドを多くの入力で実行し、どの入力も通らなかった分岐の腕を示し、メソッドの今のふるまいを固定する RSpec か minitest の例を書く。
+branchout はさまざまな入力で Ruby のメソッドを実行し、一度も通らなかった分岐を示す。
+さらに、現在の振る舞いをテストで確認できるように、RSpec または minitest のテスト例を生成する。
 
 ## Rails アプリでのクイックスタート
 
@@ -890,7 +891,7 @@ CLI でも、`RAILS_ENV=test` と `--require config/environment.rb` でアプリ
 数えたコードが裸呼び出しか `self.` で呼び、Ruby が別のファイル（親クラスや mixin など）で見つけるメソッドである。
 `Const.new` で作ったオブジェクトに呼ぶメソッドも挙げる。
 そのオブジェクトは、ローカル変数（`journal = Ledger.new`）か、クラスのメソッドが設定するインスタンス変数（`initialize` の `@ledger = Ledger.new`）に入っているものである。
-各項目には `callee`（`Register#required_sku`）、`loc`（その `def` のファイルと行）、`arms`（その `def` の中の分岐の腕の数）がある。
+各項目には `callee`（`Register#required_sku`）、`loc`（その `def` のファイルと行）、`arms`（その `def` の中の分岐先の数）がある。
 そのファイルが coverage の開始より前に読み込まれたときや、`define_method` のように `def` がないときは、`arms` は `unknown` になる。
 その腕を通すには、callee を入口にして explore する。
 インストールした gem や Ruby 自身のライブラリのメソッドは挙げない。

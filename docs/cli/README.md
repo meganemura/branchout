@@ -211,3 +211,7 @@ Arithmetic
 ```
 
 A method that takes no argument in any input becomes the `subject`. An input that raised keeps its setup calls inside the `expect` block, so a raise from setup is still pinned. A minitest path uses `--format minitest` and runs with `ruby`. An RSpec file needs the `rspec` gem.
+
+---
+
+[Japanese](README.ja.md)

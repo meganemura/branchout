@@ -768,8 +768,10 @@ module Branchout
       when Prism::StringNode then node.unescaped
       when Prism::TrueNode then true
       when Prism::FalseNode then false
-      when Prism::ArrayNode then [] #: Array[bot]
-      when Prism::HashNode then {} #: Hash[bot, bot]
+      when Prism::ArrayNode
+        [] #: Array[bot]
+      when Prism::HashNode
+        {} #: Hash[bot, bot]
       end
     end
 

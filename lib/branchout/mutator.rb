@@ -41,9 +41,8 @@ module Branchout
       end
 
       tier_two = [] #: Array[Input]
-      # A second slot means a first one.
-      first, second = slots.select { |slot| slot.owner == :entry && slot.param.kind != :keyreq } #: [Slot, Slot?]
-      if second && numeric?(first.param) && numeric?(second.param)
+      first, second = slots.select { |slot| slot.owner == :entry && slot.param.kind != :keyreq }
+      if first && second && numeric?(first.param) && numeric?(second.param)
         pools[first].each do |left|
           pools[second].each { |right| tier_two << build(base.merge(first => left, second => right)) }
         end

@@ -277,8 +277,10 @@ module Branchout
       when "int" then 0
       when "float" then 0.0
       when "string" then ""
-      when "array" then [] #: Array[bot]
-      when "hash" then {} #: Hash[bot, bot]
+      when "array"
+        [] #: Array[bot]
+      when "hash"
+        {} #: Hash[bot, bot]
       when "bool" then false
       else
         raise Error, "unknown type #{type}"

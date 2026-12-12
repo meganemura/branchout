@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Test names keep a returned Hash intact when different keys such as `1` and `"1"` would share a path. Naming nested values under those keys could lose a value or raise an error.
+
 - A search that returns values but covers no arms and has no input or error to pin now keeps one call instead of emitting only a skipped test.
 
 - The RBS keeps the four helpers of `Branchout.explore` private and declares `SymbolKey#to_s` on instances only.

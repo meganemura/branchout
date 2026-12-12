@@ -549,6 +549,16 @@ class EmitterTest < Minitest::Test
                  Branchout::Emitters::Support.test_names(pins)
   end
 
+  def test_returned_keys_with_the_same_spelling_keep_their_own_values
+    pins = [[0, 0], [1, 0], [0, 1]].map.with_index do |(first, second), index|
+      value = { 1 => [first], "1" => { "key" => second } }
+      Branchout::Engine::Pin.new(input: Branchout::Input.new(args: [index]), value: value, error: nil, covers: [], thawed: false)
+    end
+    assert_equal ['returns { 1 => [0], "1" => { "key" => 0 } }',
+                  'returns { 1 => [1], "1" => { "key" => 0 } }',
+                  'returns { 1 => [0], "1" => { "key" => 1 } }'], Branchout::Emitters::Support.outcomes(pins).values
+  end
+
   # Both formats name a Hash outcome by the same leaves: the fewest that
   # tell every two different Hashes apart, nested ones too. A discount that
   # two results share needs the due as well, and a document whose

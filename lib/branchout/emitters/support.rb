@@ -656,7 +656,13 @@ module Branchout
         value = written_value(value)
         children = case value
           when Code then call_parts(value)
-          when Hash then value.map { |key, item| [key.is_a?(Symbol) ? SymbolKey.new(key.to_s) : key.to_s, item] }
+          when Hash
+            parts = value.map { |key, item| [key.is_a?(Symbol) ? SymbolKey.new(key.to_s) : key.to_s, item] }
+            # Distinct keys such as 1 and "1" can share a path. Keep the
+            # literal intact rather than merging leaves of different values.
+            return out << [path, value] if parts.uniq(&:first).size != parts.size
+
+            parts
           when Array
             whole_arrays && value.none? { |item| collection?(item) } ? [] : value.each_with_index.map { |item, index| [index, item] }
           else []
@@ -1035,9 +1041,8 @@ module Branchout
             entry
           end
         end
-        # The steps under one value are all positions or all keys.
-        if steps.keys.first.is_a?(Integer)
-          last = steps.keys.max #: Integer
+        positions = steps.keys.filter_map { |key| key if key.is_a?(Integer) }
+        if positions.size == steps.size && (last = positions.max)
           return "[#{(0..last).map { |index| steps.key?(index) ? held_entries(steps.fetch(index)) : "_" }.join(", ")}]"
         end
 

@@ -2086,6 +2086,22 @@ end
 class NameEdgeTest < Minitest::Test
   def support = Branchout::Emitters::Support
 
+  def test_project_root_ignores_an_empty_git_directory_but_keeps_worktrees
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "Gemfile"), "")
+      child = File.join(dir, "child")
+      git = File.join(child, ".git")
+      FileUtils.mkdir_p(git)
+      assert_equal dir, support.project_root(child)
+      File.write(File.join(git, "HEAD"), "ref: refs/heads/main\n")
+      assert_equal child, support.project_root(child)
+      worktree = File.join(dir, "worktree")
+      Dir.mkdir(worktree)
+      File.write(File.join(worktree, ".git"), "gitdir: ../child/.git/worktrees/worktree\n")
+      assert_equal worktree, support.project_root(worktree)
+    end
+  end
+
   def pin(value, args: [1], block: nil)
     input = Branchout::Input.new(args: args, block: block && Branchout::Code.block(block))
     Branchout::Engine::Pin.new(input: input, value: value, error: nil, covers: [], thawed: false)

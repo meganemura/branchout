@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- An empty `.git` directory no longer makes unrelated files look like part of the emitted test's project. Linked worktrees still count as projects.
+
 - The gem declares itself a [Rails Hyperdrive](https://github.com/rails-hyperdrive/rails-hyperdrive) companion in its metadata (`hyperdrive_targets: "*"`, `hyperdrive_artifacts: skill`). In a Rails app that bundles it, `bin/rails hyperdrive:init` installs the skill the gem ships to `.claude/skills/branchout/SKILL.md`.
 
 - The gem ships RBS signatures for its classes in `sig/`, so steep and other RBS tools in a project that uses branchout can check calls to it.

@@ -65,7 +65,10 @@ module Branchout
       #: (String) -> String?
       def project_root(dir)
         loop do
-          marked = %w[Gemfile .git].any? { |name| File.exist?(File.join(dir, name)) } ||
+          # A sandbox can mount an empty .git above unrelated projects.
+          # A checkout has .git/HEAD, or a .git file for a linked worktree.
+          git = File.join(dir, ".git")
+          marked = File.file?(File.join(dir, "Gemfile")) || File.file?(git) || File.file?(File.join(git, "HEAD")) ||
                    !Dir.glob("*.gemspec", base: dir).empty?
           return dir if marked
 

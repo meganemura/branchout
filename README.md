@@ -342,7 +342,7 @@ Finished in 0.00228 seconds (files took 0.07051 seconds to load)
 5 examples, 0 failures
 ```
 
-Every arm is covered now. The emitted spec keeps each input of the inputs file, and one input for each other arm and each error. Keep the spec beside the code: it fails when the method's behavior changes. A coding agent runs the same loop: it reads `FRONTIER`, appends an input, and reruns. [skills/branchout/SKILL.md](skills/branchout/SKILL.md) is that procedure.
+Every arm is covered now. The emitted spec keeps each input of the inputs file, and one input for each other arm and each error. If none of these selects an input, it keeps one completed call from the search, preferring a repeatable result. Keep the spec beside the code: it fails when the method's behavior changes. A coding agent runs the same loop: it reads `FRONTIER`, appends an input, and reruns. [skills/branchout/SKILL.md](skills/branchout/SKILL.md) is that procedure.
 
 ## CLI reference
 

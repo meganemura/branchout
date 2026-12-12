@@ -353,6 +353,13 @@ module Branchout
     def collect_pins(target, executions, covered, findings)
       keys = executions.select { |execution| execution.origin == :inputs }.map { |execution| execution.input.canonical } |
              covered.filter_map { |arm| arm.input&.canonical } | findings.map { |finding| finding.input.canonical }
+      # A search can return values without taking a single arm, for
+      # example when the entry just calls a regexp. Keep one witness.
+      if keys.empty?
+        stable = executions.reject { |execution| execution.varying == :whole }
+        witness = best_execution(stable.empty? ? executions : stable)
+        keys << witness.input.canonical if witness
+      end
       pins_of(target, executions, keys)
     end
 

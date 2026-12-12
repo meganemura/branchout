@@ -1105,7 +1105,7 @@ class CLITest < Minitest::Test
       assert_equal "branchout: FixtureGate.ready? and the methods it calls in test/fixtures/operators.rb have no arm that " \
                    "branch coverage counts, but it branches at the operators OPERATORS lists, and coverage does not see which side of " \
                    "||, &&, ||=, or &&= ran. Give inputs that make each left side truthy and falsy. " \
-                   "--emit-tests still pins the return value or error of each input.\n", stderr
+                   "Use --inputs to choose which calls --emit-tests should pin.\n", stderr
     end
   end
 
@@ -1182,7 +1182,7 @@ class CLITest < Minitest::Test
                    "only on a second call on the same object, which no input makes. Explore the methods its right side calls " \
                    "(NOT COUNTED lists those in other files), and test the memo by hand: call the method twice on one object " \
                    "and check that the second call returns the first value without running the right side again. " \
-                   "--emit-tests still pins the return value or error of each input.\n", stderr
+                   "Use --inputs to choose which calls --emit-tests should pin.\n", stderr
     end
   end
 
@@ -1413,6 +1413,23 @@ class CLITest < Minitest::Test
     end
   end
 
+  def test_a_branchless_search_pins_a_generated_input
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "build_test.rb")
+      stdout, stderr, status = run_cli("explore", "test/fixtures/delegate.rb", "FixtureMaker.build",
+                                       "--seed", "1", "--json", "--emit-tests", file)
+      assert status.success?, stderr
+      report = JSON.parse(stdout)
+      assert_equal 0, report.fetch("arms_total")
+      assert_operator report.fetch("executions"), :>, 1
+      assert_equal 1, report.fetch("returned").size
+      refute_includes File.read(file), "skip "
+      output, error, ran = Open3.capture3(RbConfig.ruby, file)
+      assert ran.success?, output + error
+      assert_includes output, "0 skips"
+    end
+  end
+
   def test_an_entry_with_no_arms_warns
     Dir.mktmpdir do |dir|
       path = write_inputs(dir, { "inputs" => [[1]] })
@@ -1424,7 +1441,7 @@ class CLITest < Minitest::Test
       assert_includes stdout, "arms_total: 0"
       assert_equal "branchout: FixtureDelegate.forward and the methods it calls in test/fixtures/delegate.rb have no branches. " \
                    "Only a bare call, a self. call, and a call on new are followed; target the method that branches. " \
-                   "--emit-tests still pins the return value or error of each input.\n", stderr
+                   "Use --inputs to choose which calls --emit-tests should pin.\n", stderr
     end
   end
 

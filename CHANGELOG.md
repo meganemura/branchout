@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Generated Minitest tests keep a receiver named `value` available to `after` when checking a structured return. RSpec subjects no longer hide the `match`, `be`, `be_nil`, `a_kind_of` or `have_attributes` matcher.
+
 - Input files now reject false for types and kwargs with a location in the file. The warning for quoted strings requires matching opening and closing quotes.
 
 - Load, input and after errors now report empty messages safely and use stable names for anonymous exceptions. A NameError without a name no longer suggests an empty constant for `--require`.

@@ -18,14 +18,14 @@ module Branchout
 
       # The assertions that pin +pin+'s value, which +call+ gives.
       # +on+ is +call+ as a method's receiver.
-      # : (Engine::Pin, String, Array[String], ?on: String) -> Array[String]
-      def self?.value_lines: (Engine::Pin, String, Array[String], ?on: String) -> Array[String]
+      # : (Engine::Pin, String, Array[String], ?on: String, ?local: String) -> Array[String]
+      def self?.value_lines: (Engine::Pin, String, Array[String], ?on: String, ?local: String) -> Array[String]
 
       # The stable keys of a Hash with no literal: its literal entries by
       # value, and each other one by its shape, as RSpec's include pins it.
       # The call runs once, since a second call could make another record.
-      # : (Hash[untyped, untyped], String) -> Array[String]
-      def self?.part_lines: (Hash[untyped, untyped], String) -> Array[String]
+      # : (Hash[untyped, untyped], String, ?String) -> Array[String]
+      def self?.part_lines: (Hash[untyped, untyped], String, ?String) -> Array[String]
     end
   end
 end

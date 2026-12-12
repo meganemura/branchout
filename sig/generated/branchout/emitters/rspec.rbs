@@ -13,6 +13,10 @@ module Branchout
       class Step
         # : (kind: Symbol, label: String, ?code: String?, ?leaf: Support::leaf?) -> void
         def initialize: (kind: Symbol, label: String, ?code: String?, ?leaf: Support::leaf?) -> void
+
+        # Only facts omit code. An empty let or setup would test another call.
+        # : () -> String
+        def source: () -> String
       end
 
       # The longest description or context text.

@@ -78,7 +78,7 @@ module Branchout
 
         def member_texts: (Array[Example | Node]) -> Hash[Example | Node, String]
 
-        def noted_text: (Example) -> String
+        def noted_text: (Example, String) -> String
 
         def cut_after: (String, Integer, ?Integer) -> String
 

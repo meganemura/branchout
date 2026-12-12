@@ -103,7 +103,7 @@ module Branchout
     #: (Engine::Pin) -> String
     def after_varying_warning(pin)
       keys = pin.varying
-      source = pin.input.after&.source
+      source = Support.after_source(pin)
       return "branchout: the after #{source} of #{pin.input.text} read a value that differed between two runs, so its test does not check it." unless keys.is_a?(Array)
 
       "branchout: the after #{source} of #{pin.input.text} read a Hash whose #{keys.join(", ")} differed between two runs, " \

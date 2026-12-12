@@ -297,6 +297,10 @@ module Branchout
       # : (Engine::Pin, Array[String]) -> Array[String]
       def self?.keys_for: (Engine::Pin, Array[String]) -> Array[String]
 
+      # An observed value has to name the expression the test will read.
+      # : (Engine::Pin) -> String
+      def self?.after_source: (Engine::Pin) -> String
+
       # What +pin+'s after read, as a pin of its own whose value is that
       # read, so a report and a test pin it as they pin a returned value.
       # The input's pin_keys name keys of the returned Hash, not of this
@@ -330,8 +334,8 @@ module Branchout
       # : (untyped) -> String
       def self?.shape_matcher: (untyped) -> String
 
-      # Minitest assertions on the returned +value+, held in a local named
-      # value, that check what shape_matcher checks: each part with a
+      # Minitest assertions on the returned +value+, at +path+, that check
+      # what shape_matcher checks: each part with a
       # literal by its value, and each part class_pins names by its class.
       # A Hash or an Array is compared whole, each part with no literal
       # standing in as itself, so a missing key or item fails too.

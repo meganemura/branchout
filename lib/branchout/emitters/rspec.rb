@@ -21,6 +21,10 @@ module Branchout
       class Step
         #: (kind: Symbol, label: String, ?code: String?, ?leaf: Support::leaf?) -> void
         def initialize(kind:, label:, code: nil, leaf: nil) = super
+
+        # Only facts omit code. An empty let or setup would test another call.
+        #: () -> String
+        def source = code || raise(Error, "a #{kind} step needs Ruby code")
       end
       # The longest description or context text.
       LIMIT = 80 #: Integer
@@ -64,7 +68,7 @@ module Branchout
                                           runner_load_paths: RUNNER_LOAD_PATHS, from: from))
         lines << ""
         const = result.const_expression || target.const_name
-        type = ", type: #{result.spec_type.inspect}" if result.spec_type.is_a?(Symbol)
+        type = result.spec_type.is_a?(Symbol) ? ", type: #{result.spec_type.inspect}" : ""
         # A private constant cannot be named bare at load time, so the
         # describe names it as text.
         lines << "RSpec.describe #{const == target.const_name ? const : target.const_name.inspect}#{type} do"
@@ -112,8 +116,8 @@ module Branchout
           out = case @subject
             when String then ["    subject(:#{@subject}) { #{entry_call} }", ""]
             when false then ["    subject { #{entry_call} }", ""]
-            else []
-          end #: Array[String]
+            else [] #: Array[String]
+          end
           out + node_lines(@root, "    ")
         end
 
@@ -122,17 +126,13 @@ module Branchout
         def node_lines(node, indent)
           out = [] #: Array[String]
           node.steps.select { |step| step.kind == :let }.each do |step|
-            out << "#{indent}let(:#{@receiver}) { #{step.code} }"
+            out << "#{indent}let(:#{@receiver}) { #{step.source} }"
           end
           befores = node.steps.select { |step| step.kind == :before }
           unless befores.empty?
             out << "" unless out.empty?
             out << "#{indent}before do"
-            code = befores.flat_map do |step|
-              # A before always has its code.
-              source = step.code #: String
-              source.lines(chomp: true)
-            end
+            code = befores.flat_map { |step| step.source.lines(chomp: true) }
             out.concat(Support.indent(code, "#{indent}  "))
             out << "#{indent}end"
           end
@@ -155,7 +155,7 @@ module Branchout
           lines = ["#{indent}it #{quoted(text)} do"]
           lines.concat(Support.cover_comment(pin, "#{indent}  "))
           lines.concat(Support.thawed_comment(pin, "#{indent}  "))
-          inline = example.steps.select { |step| step.kind == :inline }.map(&:code)
+          inline = example.steps.select { |step| step.kind == :inline }.map(&:source)
           call = @subject || (@subject == false ? "subject" : entry_call(pin.input, pin.thawed))
           if pin.error
             if inline.empty?
@@ -173,8 +173,7 @@ module Branchout
           after = Support.after_pin(pin)
           if after && after.varying != :whole
             # A pin reads after only when its input has an after.
-            read = after.input.after #: Code
-            lines << "#{indent}  expect(#{read.source}).to #{value_matcher(after.value, Support.keys_for(after, []))}"
+            lines << "#{indent}  expect(#{Support.after_source(after)}).to #{value_matcher(after.value, Support.keys_for(after, []))}"
           end
           lines << "#{indent}end"
         end
@@ -196,7 +195,8 @@ module Branchout
           unless pinned.equal?(value)
             return "include(#{Support.literal?(pinned) ? Support.ruby_literal(pinned) : Support.shape_matcher(pinned)})"
           end
-          return "match(#{Support.frame_pattern(value)})" if Support.frame_pattern(value)
+          pattern = Support.frame_pattern(value)
+          return "match(#{pattern})" if pattern
           unless Support.literal?(value)
             return "match(#{Support.shape_matcher(value)})" if value.is_a?(Array) || value.is_a?(Hash)
             return Support.shape_matcher(value) if value.is_a?(Struct) || value.is_a?(Data)
@@ -220,7 +220,9 @@ module Branchout
           peers = members.flat_map { |member| pins_of(member) }
           texts = members.to_h do |member|
             others = members.reject { |other| other.equal?(member) }.flat_map { |other| pins_of(other) }
-            next [member, noted_text(member)] if member.is_a?(Example) && member.pin.input.note
+            if member.is_a?(Example) && (note = member.pin.input.note)
+              next [member, noted_text(member, note)]
+            end
 
             steps = member.is_a?(Example) ? member.facts : member.steps
             text = member_text(member, steps, peers)
@@ -240,8 +242,8 @@ module Branchout
         # An example whose input has a note says its outcome and the note,
         # which tells why the input is there better than its facts do. A
         # text over LIMIT is cut at its end, never inside an error's outcome.
-        def noted_text(member)
-          note = " (#{member.pin.input.note})"
+        def noted_text(member, detail)
+          note = " (#{detail})"
           outcome = @outcomes[member.pin]
           outcome = @short_outcomes[member.pin] if outcome.length + note.length > LIMIT
           text = "#{outcome}#{note}"
@@ -276,10 +278,9 @@ module Branchout
           left = others.reject { |pin| (facts - steps_of(pin)).empty? }
           chosen = [] #: Array[Step]
           until left.empty?
-            best = facts.max_by do |fact|
-              position = facts.index(fact) #: Integer
+            best = facts.each_with_index.max_by do |fact, position|
               [left.count { |pin| !steps_of(pin).include?(fact) }, -position]
-            end
+            end&.first
             break if best.nil? || chosen.include?(best)
 
             chosen << best
@@ -384,10 +385,10 @@ module Branchout
             chosen = [] #: Array[Support::part]
             until left.empty?
               # Each of left differs in a keyword, so differing is not empty.
-              best = differing.max_by do |keyword|
-                position = differing.index(keyword) #: Integer
+              best = differing.each_with_index.max_by do |keyword, position|
                 [left.count { |other| tells.(keyword, other) }, -position]
-              end #: Support::part
+              end&.first
+              break unless best
               chosen << best
               left.reject! { |other| tells.(best, other) }
             end
@@ -409,9 +410,9 @@ module Branchout
         end
 
         def series(words)
-          # A range from 0 is never nil.
-          start = words[0..-2] #: Array[String]
-          words.length < 2 ? words.join : "#{start.join(", ")} and #{words.last}"
+          return words.join if words.length < 2
+
+          "#{words.first(words.length - 1).join(", ")} and #{words.fetch(-1)}"
         end
 
         # Groups +entries+ by their first step, in the order they appear. An
@@ -419,7 +420,7 @@ module Branchout
         # a node. Examples come before nodes.
         def build(steps, entries)
           members = [] #: Array[Example | Node]
-          groups = entries.group_by { |_, rest| rest.first }
+          groups = entries.group_by { |_, rest| rest.empty? ? nil : rest.fetch(0) }
           groups.each do |first, group|
             if group.one? && group.first[1].none? { |step| CONTEXT_STEPS.include?(step.kind) }
               pin, rest = group.first
@@ -616,6 +617,9 @@ module Branchout
         def subject_name
           name = @target.method_name.to_s
           return false unless name.match?(/\A[a-z_][a-z0-9_]*[?!]?\z/)
+          # The generated expectation uses these matchers even for a
+          # no-argument target whose method has the same name.
+          return false if %w[be be_nil match a_kind_of have_attributes].include?(name)
           return false if name == @receiver || TAKEN_NAMES.include?(name) || Support::RESERVED_NAMES.include?(name)
 
           name

@@ -711,6 +711,13 @@ module Branchout
         chosen.empty? ? stable : chosen
       end
 
+      # An observed value has to name the expression the test will read.
+      #: (Engine::Pin) -> String
+      def after_source(pin)
+        read = pin.input.after or raise Error, "an observed value needs an after expression"
+        read.source
+      end
+
       # What +pin+'s after read, as a pin of its own whose value is that
       # read, so a report and a test pin it as they pin a returned value.
       # The input's pin_keys name keys of the returned Hash, not of this
@@ -818,32 +825,32 @@ module Branchout
         end
       end
 
-      # Minitest assertions on the returned +value+, held in a local named
-      # value, that check what shape_matcher checks: each part with a
+      # Minitest assertions on the returned +value+, at +path+, that check
+      # what shape_matcher checks: each part with a
       # literal by its value, and each part class_pins names by its class.
       # A Hash or an Array is compared whole, each part with no literal
       # standing in as itself, so a missing key or item fails too.
       #: (untyped, ?String) -> Array[String]
-      def shape_assertions(value, path = "")
-        return [literal_assertion(value, "value#{path}")] if literal?(value)
+      def shape_assertions(value, path = "value")
+        return [literal_assertion(value, path)] if literal?(value)
 
         case value
         when Hash, Array
-          return ["assert_kind_of Hash, value#{path}"] if value.is_a?(Hash) && !value.each_key.all? { |key| literal?(key) }
+          return ["assert_kind_of Hash, #{path}"] if value.is_a?(Hash) && !value.each_key.all? { |key| literal?(key) }
 
           parts = [] #: Array[String]
-          whole =shape_template(value, path, parts)
-          [*parts, "assert_equal(#{whole}, value#{path})"]
+          whole = shape_template(value, path, parts)
+          [*parts, "assert_equal(#{whole}, #{path})"]
         when Struct, Data
           members = value.to_h
           literal, other = members.partition { |_, item| literal?(item) }.map(&:to_h) #: [Hash[untyped, untyped], Hash[untyped, untyped]]
-          lines = ["assert_kind_of #{class_literal(value)}, value#{path}"]
+          lines = ["assert_kind_of #{class_literal(value)}, #{path}"]
           unless literal.empty?
             keys = literal.keys.map { |key| ruby_literal(key) }.join(", ")
-            lines << "assert_equal(#{ruby_literal(literal)}, value#{path}.to_h.slice(#{keys}))"
+            lines << "assert_equal(#{ruby_literal(literal)}, #{path}.to_h.slice(#{keys}))"
           end
           lines + other.flat_map { |key, item| shape_assertions(item, "#{path}.#{key}") }
-        else ["assert_kind_of #{class_literal(value)}, value#{path}"]
+        else ["assert_kind_of #{class_literal(value)}, #{path}"]
         end
       end
 
@@ -870,10 +877,10 @@ module Branchout
             return entries.empty? ? "{}" : "{ #{entries.join(", ")} }"
           end
           parts.concat(shape_assertions(value, path))
-          "value#{path}"
+          path
         else
           parts.concat(shape_assertions(value, path))
-          "value#{path}"
+          path
         end
       end
 

@@ -27,7 +27,7 @@ module Branchout
       :load_paths, #: Array[String]
       :target_required, #: bool
       :private_calls, #: Array[Symbol]
-      :const_expression, #: String
+      :const_expression, #: String?
       :repeated_inputs, #: Integer
       :not_counted, #: Array[Runner::Callee]
       :operators, #: Array[Target::Operator]

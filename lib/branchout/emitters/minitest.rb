@@ -63,12 +63,12 @@ module Branchout
           end
         else
           lines.concat(Support.indent(arrange, "    "))
-          lines.concat(value_lines(pin, call, Support.keys_for(pin, pin_keys)))
+          # An after may still read the receiver named value.
+          local = after && Support.built_receiver_name(target) == "value" ? "returned" : "value"
+          lines.concat(value_lines(pin, call, Support.keys_for(pin, pin_keys), local: local))
         end
         if after && after.varying != :whole
-          # A pin reads after only when its input has an after.
-          read = after.input.after #: Code
-          source = read.source
+          source = Support.after_source(after)
           lines.concat(value_lines(after, source, Support.keys_for(after, []), on: Support.receiver_form(source)))
         end
         lines << "  end"
@@ -76,15 +76,15 @@ module Branchout
 
       # The assertions that pin +pin+'s value, which +call+ gives.
       # +on+ is +call+ as a method's receiver.
-      #: (Engine::Pin, String, Array[String], ?on: String) -> Array[String]
-      def value_lines(pin, call, keys, on: call)
+      #: (Engine::Pin, String, Array[String], ?on: String, ?local: String) -> Array[String]
+      def value_lines(pin, call, keys, on: call, local: "value")
         lines = [] #: Array[String]
         pinned = Support.pinned_value(pin.value, keys)
         if !pinned.equal?(pin.value) && Support.literal?(pinned)
           keys = pinned.keys.map { |key| Support.ruby_literal(key) }.join(", ")
           lines << "    assert_equal(#{Support.ruby_literal(pinned)}, #{on}.slice(#{keys}))"
         elsif !pinned.equal?(pin.value)
-          lines.concat(part_lines(pinned, call))
+          lines.concat(part_lines(pinned, call, local))
         elsif pin.value.nil?
           # Minitest 6 fails assert_equal with an expected nil.
           lines << "    assert_nil #{call}"
@@ -98,8 +98,8 @@ module Branchout
         elsif Support.class_pins(pin.value) == [["", Support.class_literal(pin.value)]]
           lines << "    assert_kind_of #{Support.class_literal(pin.value)}, #{call}"
         else
-          lines << "    value = #{call}"
-          lines.concat(Support.shape_assertions(pin.value).map { |line| "    #{line}" })
+          lines << "    #{local} = #{call}"
+          lines.concat(Support.shape_assertions(pin.value, local).map { |line| "    #{line}" })
         end
         lines
       end
@@ -107,15 +107,15 @@ module Branchout
       # The stable keys of a Hash with no literal: its literal entries by
       # value, and each other one by its shape, as RSpec's include pins it.
       # The call runs once, since a second call could make another record.
-      #: (Hash[untyped, untyped], String) -> Array[String]
-      def part_lines(pinned, call)
+      #: (Hash[untyped, untyped], String, ?String) -> Array[String]
+      def part_lines(pinned, call, local = "value")
         literal, other = pinned.partition { |_, item| Support.literal?(item) }.map(&:to_h) #: [Hash[untyped, untyped], Hash[untyped, untyped]]
-        lines = ["    value = #{call}"]
+        lines = ["    #{local} = #{call}"]
         unless literal.empty?
           keys = literal.keys.map { |key| Support.ruby_literal(key) }.join(", ")
-          lines << "    assert_equal(#{Support.ruby_literal(literal)}, value.slice(#{keys}))"
+          lines << "    assert_equal(#{Support.ruby_literal(literal)}, #{local}.slice(#{keys}))"
         end
-        other.each { |key, item| lines.concat(Support.shape_assertions(item, "[#{Support.ruby_literal(key)}]").map { |line| "    #{line}" }) }
+        other.each { |key, item| lines.concat(Support.shape_assertions(item, "#{local}[#{Support.ruby_literal(key)}]").map { |line| "    #{line}" }) }
         lines
       end
     end

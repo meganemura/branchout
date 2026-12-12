@@ -13,6 +13,42 @@ class EmitterTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
   BIN = File.join(ROOT, "bin/branchout")
 
+  # The local that holds a nonliteral return must leave the receiver
+  # available to after. A named subject must not hide RSpec's match.
+  def test_the_return_does_not_shadow_the_receiver_or_the_matcher
+    Dir.mktmpdir do |dir|
+      target = File.join(dir, "value.rb")
+      File.write(target, <<~RUBY)
+        class Value
+          attr_reader :touched
+          def match
+            @touched = true
+            [Object.new]
+          end
+        end
+      RUBY
+      inputs = File.join(dir, "inputs.json")
+      File.write(inputs, JSON.generate({"inputs" => [{"after" => {"ruby" => "value.touched"}}]}))
+      {"minitest" => "value_test.rb", "rspec" => "value_spec.rb"}.each do |format, file|
+        path = File.join(dir, file)
+        _, err, status = run_cli("explore", target, "Value#match", "--inputs", inputs, "--strategy", "inputs",
+                                 "--random", "0", "--seed", "1", "--emit-tests", path, "--format", format)
+        assert status.success?, err
+        assert_includes File.read(path), "value.touched"
+        args = format == "rspec" ? ["-rrspec/autorun", "-e", ""] : []
+        out, err, status = Open3.capture3(RbConfig.ruby, *args, path, chdir: dir)
+        assert status.success?, "#{out}#{err}"
+      end
+    end
+  end
+
+  def test_an_incomplete_step_or_observation_cannot_render_empty_code
+    step = Branchout::Emitters::RSpec::Step.new(kind: :before, label: "setup")
+    assert_raises(Branchout::Error) { step.source }
+    pin = Branchout::Engine::Pin.new(input: Branchout::Input.new(args: []), varying: :whole)
+    assert_raises(Branchout::Error) { Branchout::Emitters.after_varying_warning(pin) }
+  end
+
   def test_format_resolution
     assert_equal "minitest", Branchout::Emitters.resolve(nil, "out/magic_test.rb")
     assert_equal "rspec", Branchout::Emitters.resolve(nil, "spec/generated/magic_value_spec.rb")
@@ -1885,6 +1921,8 @@ class EmitterTest < Minitest::Test
       Branchout::Emitters.render("rspec", result, target, File.join(ROOT, "spec/x_spec.rb"), pin_keys: pin_keys)
     end
     bare = pin.(Branchout::Input.new(args: []), 1, [Branchout::Engine::Cover.new(line: 1, column: 0, text: "if x -> then")])
+    empty_steps = render.(target_for.("Box", :ping, singleton: true), [bare, bare.dup])
+    assert_equal 2, empty_steps.scan("expect(ping).to eq(1)").size
     source = render.(target_for.("Example", :describe), [bare])
     assert_includes source, "    subject { object.describe }\n\n    let(:object) { described_class.new }\n"
     assert_includes source, "      # covers:\n      #   line 1: if x -> then\n      expect(subject).to eq(1)\n"

@@ -331,8 +331,8 @@ module Branchout
       # An RSpec matcher argument for a value with no literal: a Struct or
       # Data by its class and members, an Array or Hash by its items, and
       # anything else by its class.
-      # : (untyped) -> String
-      def self?.shape_matcher: (untyped) -> String
+      # : (untyped, ?Hash[String, String]) -> String
+      def self?.shape_matcher: (untyped, ?Hash[String, String]) -> String
 
       # Minitest assertions on the returned +value+, at +path+, that check
       # what shape_matcher checks: each part with a

@@ -49,6 +49,10 @@ module Branchout
       # Names that a let or a subject must not take: RSpec's own methods.
       TAKEN_NAMES: Array[String]
 
+      # Existing inputs can refer to a receiver by one of these names.
+      # Preserve the matcher before the let takes its name.
+      MATCHERS: Array[String]
+
       # @rbs result: Engine::Result
       # @rbs target: _Target
       # @rbs destination: String

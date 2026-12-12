@@ -54,6 +54,8 @@ module Branchout
 
         @receiver: String
 
+        @aliases: Hash[String, String]
+
         @pin_keys: Array[String]
 
         @private_calls: Array[Symbol]

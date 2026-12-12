@@ -42,6 +42,30 @@ class EmitterTest < Minitest::Test
     end
   end
 
+  def test_a_receiver_named_match_keeps_its_name_in_after_and_leaves_the_matcher_callable
+    Dir.mktmpdir do |dir|
+      target = File.join(dir, "match.rb")
+      File.write(target, <<~RUBY)
+        class Match
+          attr_reader :touched
+          def branchout_match
+            @touched = true
+            ["match(", Object.new]
+          end
+        end
+      RUBY
+      inputs = File.join(dir, "inputs.json")
+      File.write(inputs, JSON.generate({"inputs" => [{"after" => {"ruby" => "match.touched"}}]}))
+      path = File.join(dir, "match_spec.rb")
+      _, err, status = run_cli("explore", target, "Match#branchout_match", "--inputs", inputs, "--strategy", "inputs",
+                               "--random", "0", "--seed", "1", "--emit-tests", path, "--format", "rspec")
+      assert status.success?, err
+      assert_includes File.read(path), "expect(match.touched).to be(true)"
+      out, err, status = Open3.capture3(RbConfig.ruby, "-rrspec/autorun", "-e", "", path, chdir: dir)
+      assert status.success?, "#{out}#{err}"
+    end
+  end
+
   def test_an_incomplete_step_or_observation_cannot_render_empty_code
     step = Branchout::Emitters::RSpec::Step.new(kind: :before, label: "setup")
     assert_raises(Branchout::Error) { step.source }

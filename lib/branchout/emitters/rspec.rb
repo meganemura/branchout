@@ -50,6 +50,10 @@ module Branchout
         raise_error eq include be_a skip pending
       ].freeze #: Array[String]
 
+      # Existing inputs can refer to a receiver by one of these names.
+      # Preserve the matcher before the let takes its name.
+      MATCHERS = %w[be be_nil match a_kind_of have_attributes].freeze #: Array[String]
+
       module_function
 
       # @rbs result: Engine::Result
@@ -102,6 +106,8 @@ module Branchout
           @private_calls = private_calls
           @pin_keys = pin_keys
           @receiver = receiver_name
+          @aliases = {} #: Hash[String, String]
+          @aliases[@receiver] = "branchout_#{@receiver}" if !target.singleton && MATCHERS.include?(@receiver)
           @subject = subject_name if pins.all? { |pin| pin.input.args.empty? && pin.input.kwargs.empty? && pin.input.block.nil? }
           @one_argument = pins.all? { |pin| pin.input.args.length == 1 && pin.input.kwargs.empty? }
           @outcomes = Support.outcomes(pins, pin_keys)
@@ -118,7 +124,8 @@ module Branchout
             when false then ["    subject { #{entry_call} }", ""]
             else [] #: Array[String]
           end
-          out + node_lines(@root, "    ")
+          aliases = @aliases.flat_map { |name, other| ["    alias #{other} #{name}", ""] }
+          aliases + out + node_lines(@root, "    ")
         end
 
         private
@@ -193,20 +200,21 @@ module Branchout
         def value_matcher(value, pin_keys)
           pinned = Support.pinned_value(value, pin_keys)
           unless pinned.equal?(value)
-            return "include(#{Support.literal?(pinned) ? Support.ruby_literal(pinned) : Support.shape_matcher(pinned)})"
+            return "include(#{Support.literal?(pinned) ? Support.ruby_literal(pinned) : Support.shape_matcher(pinned, @aliases)})"
           end
+          match = @aliases.fetch("match", "match")
           pattern = Support.frame_pattern(value)
-          return "match(#{pattern})" if pattern
+          return "#{match}(#{pattern})" if pattern
           unless Support.literal?(value)
-            return "match(#{Support.shape_matcher(value)})" if value.is_a?(Array) || value.is_a?(Hash)
-            return Support.shape_matcher(value) if value.is_a?(Struct) || value.is_a?(Data)
+            return "#{match}(#{Support.shape_matcher(value, @aliases)})" if value.is_a?(Array) || value.is_a?(Hash)
+            return Support.shape_matcher(value, @aliases) if value.is_a?(Struct) || value.is_a?(Data)
 
             return "be_a(#{Support.class_literal(value)})"
           end
 
           # rubocop-rspec's RSpec/BeEq and RSpec/BeNil.
-          return "be_nil" if value.nil?
-          return "be(#{value})" if value == true || value == false
+          return @aliases.fetch("be_nil", "be_nil") if value.nil?
+          return "#{@aliases.fetch("be", "be")}(#{value})" if value == true || value == false
 
           "eq(#{Support.ruby_literal(value)})"
         end
@@ -619,7 +627,7 @@ module Branchout
           return false unless name.match?(/\A[a-z_][a-z0-9_]*[?!]?\z/)
           # The generated expectation uses these matchers even for a
           # no-argument target whose method has the same name.
-          return false if %w[be be_nil match a_kind_of have_attributes].include?(name)
+          return false if MATCHERS.include?(name) || @aliases.value?(name)
           return false if name == @receiver || TAKEN_NAMES.include?(name) || Support::RESERVED_NAMES.include?(name)
 
           name

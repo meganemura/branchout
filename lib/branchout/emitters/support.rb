@@ -807,21 +807,22 @@ module Branchout
       # An RSpec matcher argument for a value with no literal: a Struct or
       # Data by its class and members, an Array or Hash by its items, and
       # anything else by its class.
-      #: (untyped) -> String
-      def shape_matcher(value)
+      #: (untyped, ?Hash[String, String]) -> String
+      def shape_matcher(value, aliases = {})
+        kind = aliases.fetch("a_kind_of", "a_kind_of")
         case value
         when Struct, Data
-          members = value.to_h.map { |key, item| "#{key}: #{literal?(item) ? ruby_literal(item) : shape_matcher(item)}" }
-          "a_kind_of(#{class_literal(value)}).and(have_attributes(#{members.join(", ")}))"
-        when Array then "[#{value.map { |item| literal?(item) ? ruby_literal(item) : shape_matcher(item) }.join(", ")}]"
+          members = value.to_h.map { |key, item| "#{key}: #{literal?(item) ? ruby_literal(item) : shape_matcher(item, aliases)}" }
+          "#{kind}(#{class_literal(value)}).and(#{aliases.fetch("have_attributes", "have_attributes")}(#{members.join(", ")}))"
+        when Array then "[#{value.map { |item| literal?(item) ? ruby_literal(item) : shape_matcher(item, aliases) }.join(", ")}]"
         # RSpec finds each expected key in the Hash, so a key with no
         # literal leaves the Hash pinned by its class, as class_pins says.
         when Hash
-          return "a_kind_of(Hash)" unless value.each_key.all? { |key| literal?(key) }
+          return "#{kind}(Hash)" unless value.each_key.all? { |key| literal?(key) }
 
-          entries = value.map { |key, item| "#{hash_key_literal(key)} #{literal?(item) ? ruby_literal(item) : shape_matcher(item)}" }
+          entries = value.map { |key, item| "#{hash_key_literal(key)} #{literal?(item) ? ruby_literal(item) : shape_matcher(item, aliases)}" }
           entries.empty? ? "{}" : "{ #{entries.join(", ")} }"
-        else "a_kind_of(#{class_literal(value)})"
+        else "#{kind}(#{class_literal(value)})"
         end
       end
 

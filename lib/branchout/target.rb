@@ -250,18 +250,20 @@ module Branchout
     def covered_arm(branch_type, bline, bcol, arm_type, aline, acol)
       cond = condition_text(branch_type, bline, bcol, arm_type, aline, acol)
       node = @conditions[[bline, bcol, branch_type]]
-      case branch_type
-      when :case then [case_arm_line(node, arm_type, aline, acol) || bline, cond]
-      when :"&." then [bline, "#{cond} -> &. receiver #{arm_type == :then ? "present" : "nil"}"]
-      else
-        return [bline, "#{branch_type} #{cond} -> #{arm_type}"] unless node
+      unless node
+        return [bline, cond] if branch_type == :case
+        return [bline, "#{cond} -> &. receiver #{arm_type == :then ? "present" : "nil"}"] if branch_type == :"&."
 
-        keyword = case node
-                  when Prism::IfNode then node.if_keyword
-                  when Prism::UnlessNode, Prism::WhileNode, Prism::UntilNode then node.keyword
-                  end
-        [bline, "#{keyword ? "#{keyword} #{cond}" : squash(node.slice)} -> #{arm_type}"]
+        return [bline, "#{branch_type} #{cond} -> #{arm_type}"]
       end
+
+      keyword = case node
+                when Prism::CaseNode, Prism::CaseMatchNode
+                  return [case_arm_line(node, arm_type, aline, acol) || bline, cond]
+                when Prism::IfNode then node.if_keyword
+                when Prism::UnlessNode, Prism::WhileNode, Prism::UntilNode then node.keyword
+                end
+      [bline, "#{keyword ? "#{keyword} #{cond}" : squash(node.slice)} -> #{arm_type}"]
     end
 
     #: (String) -> String
@@ -416,10 +418,8 @@ module Branchout
 
     # Coverage places a case arm at its body, not at its keyword. +node+ is
     # the case that coverage names as the branch, so a case node.
-    #: (condition?, Symbol, Integer, Integer) -> Integer?
+    #: (Prism::CaseNode | Prism::CaseMatchNode, Symbol, Integer, Integer) -> Integer?
     def case_arm_line(node, arm_type, aline, acol)
-      return unless node.is_a?(Prism::CaseNode) || node.is_a?(Prism::CaseMatchNode)
-
       # prism before 1.0, the default gem of Ruby 3.3, names the else clause
       # consequent; sig-deps/prism.rbs declares it.
       else_clause = node.respond_to?(:else_clause) ? node.else_clause : node.consequent

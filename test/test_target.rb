@@ -522,6 +522,14 @@ class TargetTest < Minitest::Test
     end
   end
 
+  def test_covered_arm_keeps_the_line_and_keyword_of_a_modifier_or_loop
+    parse_source("module T\n  def self.f(x)\n    return unless x\n    x -= 1 while x > 0\n    x += 1 until x == 2\n  end\nend\n", "T.f") do |target|
+      assert_equal [3, "unless x -> then"], target.covered_arm(:unless, 3, 4, :then, 3, 4)
+      assert_equal [4, "while x > 0 -> body"], target.covered_arm(:while, 4, 4, :body, 4, 4)
+      assert_equal [5, "until x == 2 -> body"], target.covered_arm(:until, 5, 4, :body, 5, 4)
+    end
+  end
+
   def test_covered_arm_of_a_case_and_a_safe_navigation
     target = Branchout::Target.parse(File.join(@root, "test/fixtures/conds.rb"), "FixtureConds.pick")
     assert_equal [6, "when 1, 2 then :low"], target.covered_arm(:case, 5, 4, :when, 6, 19)

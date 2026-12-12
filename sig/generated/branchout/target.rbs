@@ -208,8 +208,8 @@ module Branchout
 
     # Coverage places a case arm at its body, not at its keyword. +node+ is
     # the case that coverage names as the branch, so a case node.
-    # : (condition?, Symbol, Integer, Integer) -> Integer?
-    def case_arm_line: (condition?, Symbol, Integer, Integer) -> Integer?
+    # : (Prism::CaseNode | Prism::CaseMatchNode, Symbol, Integer, Integer) -> Integer?
+    def case_arm_line: (Prism::CaseNode | Prism::CaseMatchNode, Symbol, Integer, Integer) -> Integer?
 
     # Coverage places a when or in arm at its body, or, when the body is
     # empty, at the keyword. Ruby 3.3 puts an empty in arm at the end of its

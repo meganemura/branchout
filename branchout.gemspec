@@ -29,6 +29,6 @@ Gem::Specification.new do |spec|
   spec.executables = ["branchout"]
   spec.require_paths = ["lib"]
 
-  spec.add_development_dependency "minitest", "~> 5.25"
+  spec.add_development_dependency "minitest", "~> 6.1"
   spec.add_development_dependency "rspec", "~> 3.13"
 end

@@ -23,12 +23,12 @@ Gem::Specification.new do |spec|
     "hyperdrive_targets" => "*",
     "hyperdrive_artifacts" => "skill"
   }
-  spec.required_ruby_version = ">= 3.3"
+  spec.required_ruby_version = ">= 3.4"
   spec.files = Dir["lib/**/*", "sig/manifest.yaml", "sig/**/*.rbs", "bin/*", "skills/**/*", "README.md", "README.ja.md", "AGENTS.md", "LICENSE", "examples/**/*"]
   spec.bindir = "bin"
   spec.executables = ["branchout"]
   spec.require_paths = ["lib"]
 
-  spec.add_development_dependency "minitest", "~> 5.25"
+  spec.add_development_dependency "minitest", "~> 6.1"
   spec.add_development_dependency "rspec", "~> 3.13"
 end

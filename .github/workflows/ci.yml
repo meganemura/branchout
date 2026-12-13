@@ -20,25 +20,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # hegeltest needs Ruby 3.4, so the floor leaves the property group
-          # out and test/test_properties.rb reports one skip. It leaves the
-          # types group out too: steep brings a prism gem into the bundle,
-          # and the floor tests branchout on the prism of Ruby itself.
-          - ruby: "3.3"
+          # The floor leaves the types group out: steep brings a prism gem
+          # into the bundle, and the floor tests branchout on the prism of
+          # Ruby itself.
+          - ruby: "3.4"
             bundler: Gemfile.lock
-            without: "property:types"
-            bundle_version: lockfile
-          # Ruby 4.0's bundler would switch to the 2.6.9 that Gemfile.lock
-          # names. That bundler redefines constants of Ruby 4.0's RubyGems
-          # and warns in every Ruby the tests start, and the CLI tests
-          # require an empty stderr. The running bundler reads the same lock.
+            without: "types"
           - ruby: "4.0"
-            bundler: default
+            bundler: Gemfile.lock
             without: ""
-            bundle_version: system
     env:
       BUNDLE_WITHOUT: ${{ matrix.without }}
-      BUNDLE_VERSION: ${{ matrix.bundle_version }}
     # Actions are pinned to a commit. A tag can be moved to another commit.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

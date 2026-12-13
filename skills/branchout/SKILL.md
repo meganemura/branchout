@@ -1,7 +1,7 @@
 ---
 name: branchout
 description: "Explore concrete inputs that reach uncovered Ruby branch arms and emit minitest or RSpec characterization tests. Use when adding tests for under-covered Ruby branches, when exploring inputs that reach an uncovered if/unless/case/while arm, or when a Ruby method's branch coverage is still incomplete."
-compatibility: Requires Ruby 3.3+ and the branchout executable. Running emitted RSpec needs the rspec gem.
+compatibility: Requires Ruby 3.4+ and the branchout executable. Running emitted RSpec needs the rspec gem.
 ---
 
 # branchout
@@ -10,7 +10,7 @@ branchout runs one Ruby method on concrete inputs and prints the branch arms sti
 
 ## Install
 
-Ruby 3.3 or newer. Exploring uses Coverage, Prism, and json from the standard library. No gem is required to explore. Outside a bundle, `bin/branchout` activates the newest installed prism that every installed gem accepts, so a target that requires minitest 6 still loads when a newer prism is installed.
+Ruby 3.4 or newer. Exploring uses Coverage, Prism, and json from the standard library. No gem is required to explore. Outside a bundle, `bin/branchout` activates the newest installed prism that every installed gem accepts, so a target that requires minitest 6 still loads when a newer prism is installed.
 
 The executable is `bin/branchout`. Put that `bin` directory on `PATH`, or run `ruby /path/to/branchout/bin/branchout` with the same arguments. A project may instead depend on the gem with a path or git source and call `bundle exec branchout`.
 

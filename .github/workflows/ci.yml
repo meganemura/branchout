@@ -20,13 +20,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # hegeltest needs Ruby 3.4, so the floor leaves the property group
-          # out and test/test_properties.rb reports one skip. It leaves the
-          # types group out too: steep brings a prism gem into the bundle,
-          # and the floor tests branchout on the prism of Ruby itself.
-          - ruby: "3.3"
+          # The floor leaves the types group out: steep brings a prism gem
+          # into the bundle, and the floor tests branchout on the prism of
+          # Ruby itself.
+          - ruby: "3.4"
             bundler: Gemfile.lock
-            without: "property:types"
+            without: "types"
             bundle_version: lockfile
           # Ruby 4.0's bundler would switch to the 2.6.9 that Gemfile.lock
           # names. That bundler redefines constants of Ruby 4.0's RubyGems

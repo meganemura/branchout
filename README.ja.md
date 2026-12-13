@@ -414,7 +414,7 @@ Finished in 0.00228 seconds (files took 0.07051 seconds to load)
 
 ## インストール
 
-Ruby 3.3 以降。探索に使うのは標準ライブラリの Coverage、Prism、json である。`gem install branchout` で `branchout` コマンドが入る。Gemfile のあるプロジェクトでは、代わりに Gemfile に `gem "branchout", group: :test, require: false` を書いて `bundle exec branchout` を実行する。このリポジトリのチェックアウトでも動く。その場合は `ruby bin/branchout` を実行するか、`bin` を `PATH` に置く。出した minitest は `ruby` で実行する。出した RSpec には `rspec` gem が要る。バンドルの外では、`bin/branchout` は入っているどの gem も受け入れる prism のうち最も新しいものを有効にする。そのため、より新しい prism が入っていても、minitest 6 (prism ~> 1.5) を require するターゲットは読み込める。
+Ruby 3.4 以降。探索に使うのは標準ライブラリの Coverage、Prism、json である。`gem install branchout` で `branchout` コマンドが入る。Gemfile のあるプロジェクトでは、代わりに Gemfile に `gem "branchout", group: :test, require: false` を書いて `bundle exec branchout` を実行する。このリポジトリのチェックアウトでも動く。その場合は `ruby bin/branchout` を実行するか、`bin` を `PATH` に置く。出した minitest は `ruby` で実行する。出した RSpec には `rspec` gem が要る。バンドルの外では、`bin/branchout` は入っているどの gem も受け入れる prism のうち最も新しいものを有効にする。そのため、より新しい prism が入っていても、minitest 6 (prism ~> 1.5) を require するターゲットは読み込める。
 
 [branchout スキル](skills/branchout/SKILL.md)（英語）は [`skills` CLI](https://github.com/vercel-labs/skills)（Node.js 22.20 以降）で入れる。このリポジトリは private なので、GitHub へのアクセスが要る。
 
@@ -494,8 +494,8 @@ bundle exec rspec spec/generated
 ```
 
 `test/run_all.rb` は `test/test_*.rb` と `test/generated/*_test.rb` を読み込む。
-プロパティテストは hegeltest を使うので、Ruby 3.4 以上が要る。
-Ruby 3.3 では `BUNDLE_WITHOUT=property bundle install` とし、プロパティテストはスキップ 1 件になる。
+プロパティテストは hegeltest を使う。
+`BUNDLE_WITHOUT=property bundle install` とすると、プロパティテストはスキップ 1 件になる。
 `spec/generated/` は `examples/` から出した RSpec である。Coverage はプロセス全体で 1 系統なので、CLI のテストは branchout をそれぞれ別のプロセスで動かす。
 fork が使えるときは、branchout を読み込み済みのサーバーから fork する。
 
